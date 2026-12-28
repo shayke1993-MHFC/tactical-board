@@ -41,16 +41,35 @@ function freshToken() {
 }
 
 /* ---------- כניסה ויציאה ---------- */
+/* בלי משתמש לא נכנסים. מי שכבר מחובר נכנס גם בלי רשת. בתצוגה של Claude אין שרת, אז רק רואים את הדף */
+const showroom = !cloud.ready && !!window.claude; let looked = false;
+const needLogin = () => cloud.ready ? !cloud.session || !!cloud.session.expired : showroom && !looked;
+/* מה שדף הכניסה מציג לפני שיודעים מי המשתמש: שם המועדון, הסמל והאימייל האחרון */
+function keepDoor() { if (cloud.session) raw.set("v3_door", { club: prefs.club, team: prefs.team, crest: store.get("v3_crest"), email: cloud.session.user.email }); }
 const guestHas = () => { const b = raw.get("v3_boards") || [], d = raw.get("v3_demo"); return (raw.get("v3_squad") || []).length > 0 || b.some(x => x.id !== d?.id || signature(x) !== d.sig); };
 async function signIn(email, password) {
   const s = await call("/auth/v1/token?grant_type=password", { method: "POST", auth: false, body: { email, password } });
-  flush(); const hadGuest = !cloud.session && guestHas(), empty = !raw.get(spaceOf(s.user.id) + "v3_boards"); keepSession(s);
-  return hadGuest && empty;
+  flush(); leaving = true; keepSession(s); await raw.done();
 }
-function moveGuest() { for (const k of DATA_KEYS) { if (k === "v3_sync" || k === "v3_shared") continue; const v = raw.get(k); if (v !== null) { if (!raw.set(spaceOf(cloud.session.user.id) + k, v)) return false; } } for (const k of DATA_KEYS) raw.set(k, null); return true; }
+/* מה שנשמר במכשיר לפני הכניסה עובר למשתמש, בלי לדרוס כלום. נמחק מהמקום הקודם רק יחד עם השמירה החדשה */
+function absorbGuest() {
+  if (!cloud.session || !guestHas()) return false;
+  const old = { ...raw.get("v3_photos") }, team = raw.get("v3_squad") || [], look = raw.get("v3_prefs") || {}, demo = raw.get("v3_demo"), own = store.get("v3_demo"), logo = raw.get("v3_crest");
+  const come = (raw.get("v3_boards") || []).filter(b => b.id !== demo?.id || signature(b) !== demo.sig).map(readBoard).filter(b => !boards.some(x => x.id === b.id));
+  if (come.length) boards = [...boards.filter(b => b.id !== own?.id || signature(b) !== own.sig), ...come];
+  for (const id in old) photos[id] ||= old[id];
+  for (const p of team) { const q = squad.find(q => q.id === p.id || q.name === p.name); if (!q) squad.push(p); else if (!q.photo && p.photo) q.photo = p.photo; }
+  if (!store.get("v3_prefs")) Object.assign(prefs, look); else if (!prefs.team && look.team) prefs.team = look.team;
+  sortSquad(); board = boards.find(b => b.id === look.open) || boards.find(b => b.id === board.id) || boards[0]; step = lastStep = 0; last = JSON.stringify(board);
+  if (!store.set("v3_photos", photos) || (logo && !store.get("v3_crest") && !store.set("v3_crest", logo))) return false;
+  flush(); if (saveFailed) return false;
+  for (const k of DATA_KEYS) raw.set(k, null);
+  return true;
+}
 async function signOut(wipe) {
   const id = cloud.session.user.id; if (wipe) { await sync(true); if (cloud.state !== "ok") throw new CloudError("offline"); }
   try { await call("/auth/v1/logout?scope=local", { method: "POST" }); } catch { /* גם בלי רשת יוצאים מהמכשיר */ }
+  if (wipe) raw.set("v3_door", null); else keepDoor();
   leaving = true; if (wipe) for (const k of DATA_KEYS) raw.set(spaceOf(id) + k, null);
   raw.set("cloud_session", null); await raw.done(); location.reload();
 }
@@ -65,12 +84,12 @@ const VIEW = ["look", "token", "face", "names", "photos", "ghost", "speed"];
 const photosOn = () => prefs.cloudPhotos !== false;
 const profile = () => ({ squad: squad.map(p => ({ id: p.id, number: p.number, name: p.name, gk: !!p.gk, ...(photosOn() && p.photo ? { photo: p.photo } : {}) })), cloudPhotos: photosOn(), view: Object.fromEntries(VIEW.map(k => [k, prefs[k]])), club: prefs.club, team: prefs.team, crest: store.get("v3_crest") });
 const enc = encodeURIComponent, mine = () => `owner=eq.${cloud.session.user.id}`;
-const working = () => drag || pinch || playing || exporting || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "");
+const working = () => (sheetFn === timesSheet && $("sheet").open) || drag || pinch || playing || exporting || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "");
 const back1 = { Prefer: "return=representation" };
 
 function syncSoon(ms = 2500) { if (!cloud.session) return; clearTimeout(cloud.timer); cloud.timer = setTimeout(() => sync(), ms); }
-function setState(s) { cloud.state = s; if (s === "ok") cloud.at = Date.now(); const el = document.querySelector("[data-cloud]"); if (el) el.textContent = cloudLine(); }
-const cloudLine = () => !cloud.session ? "כניסה" : cloud.state === "ok" ? "הכול שמור בענן" : cloud.state === "sync" ? "מסנכרן" : cloud.state === "offline" ? "אין רשת, נשמר במכשיר" : cloud.state === "signed_out" ? "צריך להיכנס מחדש" : cloud.state === "error" ? "הסנכרון נכשל, ננסה שוב" : cloud.session.user.email;
+function setState(s) { cloud.state = s; if (s === "signed_out" && cloud.session && !cloud.session.expired) { cloud.session.expired = true; raw.set("cloud_session", cloud.session); keepDoor(); if (gateOpen() && !$("sheet").open) setTimeout(openGate); } if (s === "ok") cloud.at = Date.now(); const el = document.querySelector("[data-cloud]"); if (el) el.textContent = cloudLine(); }
+const cloudLine = () => !cloud.session ? "התחברות" : cloud.state === "ok" ? "הכול שמור בענן" : cloud.state === "sync" ? "מסנכרן" : cloud.state === "offline" ? "אין רשת, נשמר במכשיר" : cloud.state === "signed_out" ? "צריך להיכנס מחדש" : cloud.state === "error" ? "הסנכרון נכשל, ננסה שוב" : cloud.session.user.email;
 
 async function sync(force) {
   if (!cloud.session || leaving) return;
@@ -218,8 +237,8 @@ async function unshare(owner, boardId, user) { await call(`/rest/v1/shares?owner
 /* ---------- מסכים ---------- */
 const problem = e => ({ offline: "אין חיבור לאינטרנט", signed_out: "צריך להיכנס מחדש" })[e.kind] || "השרת לא ענה כמו שצריך. נסו שוב";
 const accountSheet = () => {
-  if (!cloud.ready) return ["המשתמש שלי", `<p>הכניסה עם משתמש תיפתח אחרי שמחברים את האפליקציה לשרת. עד אז הכול נשמר במכשיר הזה.</p>`];
-  if (!cloud.session || cloud.state === "signed_out") return ["כניסה", `<p>אחרי הכניסה, הלוחות והסגל שלך מחכים בכל מכשיר.</p><form data-act="signIn"><div class="f"><label>אימייל<input type="email" id="a-email" autocomplete="username" dir="ltr" required value="${esc(cloud.session?.user.email || "")}"></label></div><div class="f"><label>סיסמה<input type="password" id="a-pass" autocomplete="current-password" dir="ltr" required></label></div><p id="a-msg" role="alert"></p><button class="go">כניסה</button></form><p style="margin-top:14px">אין לך משתמש? מנהל הצוות פותח אותו.</p>`];
+  if (!cloud.ready) return ["המשתמש שלי", `<p>${window.claude ? "זו תצוגה לעיצוב ולניסיון, בלי חיבור לענן. ההתחברות עובדת באפליקציה עצמה." : "הכניסה עם משתמש תיפתח אחרי שמחברים את האפליקציה לשרת. עד אז הכול נשמר במכשיר הזה."}</p>`];
+  if (!cloud.session || cloud.state === "signed_out") return ["התחברות", `${crest ? `<img class="logo" src="${crest.src}" alt="">` : ""}<p>הלוחות והסגל שלך נשמרים במשתמש ומחכים לך בכל מכשיר.</p><form data-act="signIn"><div class="f"><label>אימייל<input type="email" id="a-email" autocomplete="username" dir="ltr" required value="${esc(cloud.session?.user.email || "")}"></label></div><div class="f"><label>סיסמה<input type="password" id="a-pass" autocomplete="current-password" dir="ltr" required></label></div><label class="eye"><input type="checkbox" id="a-show" onchange="document.getElementById('a-pass').type=this.checked?'text':'password'">הצגת הסיסמה</label><p id="a-msg" role="alert"></p><button class="go">התחברות</button></form><p style="margin-top:14px">אין לך משתמש? מנהל הצוות פותח אותו.</p>`];
   return ["המשתמש שלי", `<div class="me"><i>${icon("user")}</i><span><b dir="ltr">${esc(cloud.session.user.email)}</b><small data-cloud>${esc(cloudLine())}</small></span></div>
     ${rows([["syncNow", "סנכרון עכשיו", "לוחות, סגל, תמונות והגדרות", "turn"], ["passForm", "שינוי סיסמה", "", "edit"], ["signOut", "התנתקות", "העבודה נשארת במכשיר ומחכה לכניסה הבאה", "next"], ["signOutWipe", "התנתקות ומחיקה מהמכשיר", "למכשיר משותף. העותק בענן נשאר", "erase"]])}
     <h3>תמונות השחקנים בענן</h3><div class="seg"><button data-act="photoCloud" data-k="1" class="${photosOn() ? "on" : ""}">שמורות בענן</button><button data-act="photoCloud" data-k="" class="${photosOn() ? "" : "on"}">רק במכשיר</button></div><p style="margin-top:12px">רק המשתמש שלך רואה אותן, גם כשלוח משותף. מעבר ל"רק במכשיר" מוחק אותן מהענן.</p>`];
@@ -228,16 +247,16 @@ const inviteSheet = () => { const out = cloud.sharesOut.filter(s => s.board_id =
   <form data-act="invite"><div class="f"><label>האימייל של המשתמש<input type="email" id="i-email" dir="ltr" required list="i-known"></label></div><datalist id="i-known">${[...new Set(cloud.sharesOut.map(s => s.with_email))].map(e => `<option value="${esc(e)}">`).join("")}</datalist><p id="a-msg" role="alert"></p><button class="go">שיתוף</button></form>
   ${out.length ? `<h3>משותף עם</h3><ul>${out.map(s => `<li><span dir="ltr" style="text-align:right">${esc(s.with_email)}</span><button data-act="uninvite" data-k="${esc(s.with_user)}">הפסקה</button></li>`).join("")}</ul>` : ""}`]; };
 const say = t => { if ($("a-msg")) $("a-msg").textContent = t; };
-async function during(f) { const b = $("body").querySelector("form .go"); if (b) b.disabled = true; try { return await f(); } finally { if (b?.isConnected) b.disabled = false; } }
+async function during(f) { const b = document.querySelector("form .go"); if (b) b.disabled = true; try { return await f(); } finally { if (b?.isConnected) b.disabled = false; } }
 
 function startCloud() {
   Object.assign(acts, {
-    account: () => sheet(accountSheet), passForm: () => sheet(() => ["שינוי סיסמה", `<form data-act="savePass"><div class="f"><label>סיסמה חדשה, לפחות 8 תווים<input type="password" id="p-new" minlength="8" autocomplete="new-password" dir="ltr" required></label></div><p id="a-msg" role="alert"></p><button class="go">שמירה</button></form>`]),
+    account: () => { if (showroom) { looked = false; return openGate(); } if (cloud.session?.expired) return openGate(); sheet(accountSheet); }, passForm: () => sheet(() => ["שינוי סיסמה", `<form data-act="savePass"><div class="f"><label>סיסמה חדשה, לפחות 8 תווים<input type="password" id="p-new" minlength="8" autocomplete="new-password" dir="ltr" required></label></div><p id="a-msg" role="alert"></p><button class="go">שמירה</button></form>`]),
     signIn: () => during(async () => {
-      try { if (await signIn($("a-email").value.trim(), $("a-pass").value)) return sheet(() => ["להעביר את מה ששמור כאן?", `<p>במכשיר הזה יש לוחות או סגל שנשמרו לפני הכניסה. אפשר להעביר אותם למשתמש ${esc(cloud.session.user.email)}.</p><button class="go" data-act="moveIn">העברה למשתמש שלי</button><button class="go alt" data-act="reload">להתחיל בלי להעביר</button>`]); location.reload(); }
+      if (showroom) { looked = true; return openGate(); }
+      try { await signIn($("a-email").value.trim(), $("a-pass").value); location.reload(); }
       catch (e) { say(e.status === 400 || e.status === 401 ? "האימייל או הסיסמה לא נכונים" : problem(e)); }
     }),
-    async moveIn() { leaving = true; if (moveGuest() && await raw.done()) location.reload(); else { leaving = false; toast("אין מספיק מקום להעברה"); } }, async reload() { leaving = true; await raw.done(); location.reload(); },
     async photoCloud(k) { prefs.cloudPhotos = !!k; flush(); await sync(true); if ($("sheet").open) refreshSheet(); toast(cloud.state !== "ok" ? cloudLine() : k ? "התמונות שמורות בענן" : "התמונות נמחקו מהענן ונשארו במכשיר"); },
     async syncNow() { await sync(true); if ($("sheet").open) refreshSheet(); toast(cloud.state === "ok" ? "הכול מסונכרן" : cloudLine()); },
     savePass: () => during(async () => { try { await call("/auth/v1/user", { method: "PUT", body: { password: $("p-new").value } }); closeSheet(); toast("הסיסמה הוחלפה"); } catch (e) { say(e.status === 422 || e.status === 400 ? "הסיסמה לא התקבלה. נסו סיסמה ארוכה יותר ושונה מהקודמת" : problem(e)); } }),
@@ -250,6 +269,7 @@ function startCloud() {
     async leaveShare(k) { const s = cloud.sharedIn.find(s => s.owner + s.id === k); try { await unshare(s.owner, s.id, cloud.session.user.id); openLobby(); } catch (e) { toast(problem(e)); } }
   });
   if (!cloud.session) return;
+  if (absorbGuest()) setTimeout(() => toast("הלוחות והסגל מהמכשיר עברו למשתמש שלך"), 900);
   cloud.sharedIn = store.get("v3_shared") || [];
   addEventListener("online", () => syncSoon(300)); document.addEventListener("visibilitychange", () => { if (!document.hidden) syncSoon(300); });
   setInterval(() => { if (!document.hidden && cloud.state === "ok") syncSoon(0); }, 60000); syncSoon(400);

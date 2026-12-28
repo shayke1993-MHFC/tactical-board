@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>לוח טקטי</title>
+<title>TactiHaifa</title>
 <meta name="claude:search" content="A Hebrew football tactics board that opens on the centre circle, with the squad standing around the club crest and a menu leading to animated plays, set pieces (corners, free kicks, penalties), still tactic pictures, match lineups and the squad. Coaches place players, draw runs, passes and dribbles on a bright green pitch, build a move step by step and play it back as an animation. Includes ready-made plays, squad list, substitutions, and image or video export. Also known as a coach's whiteboard or tactical pad.">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -18,6 +18,7 @@
       <button class="sq" data-act="undo" id="undo" aria-label="ביטול"><svg><use href="#i-undo"/></svg></button>
       <button class="sq" data-act="redo" id="redo" aria-label="ביצוע חוזר"><svg><use href="#i-redo"/></svg></button>
       <button class="sq" data-act="tilt" id="tilt" aria-label="מבט מהיציע"><svg><use href="#i-tilt"/></svg></button>
+      <button class="sq" data-act="panel" id="panel" aria-label="לוח פרטים"><svg><use href="#i-panel"/></svg></button>
       <button class="sq" data-act="share" aria-label="שיתוף"><svg><use href="#i-share"/></svg></button>
       <button class="sq" data-act="menu" aria-label="הגדרות"><svg><use href="#i-set"/></svg></button>
     </div>
@@ -29,6 +30,7 @@
     <div class="note"><input id="note" maxlength="140" placeholder="מה קורה בשלב הזה?" aria-label="הסבר לשלב"><button class="sq" data-act="stepMenu" aria-label="פעולות לשלב"><svg><use href="#i-more"/></svg></button></div>
     <div class="track">
       <button id="play" data-act="play"><svg><use href="#i-play"/></svg><span>הפעלה</span><span id="secs"></span></button>
+      <button id="pace" data-act="pace" aria-label="מהירות האנימציה"></button>
       <div id="strip"></div>
     </div>
   </section>
@@ -38,6 +40,7 @@
   <section id="player" aria-label="נגן">
     <div class="lower"><span id="stepno"></span><p id="caption"></p></div>
     <div id="segs"></div>
+    <div id="rates" role="group" aria-label="מהירות" hidden></div>
     <div class="keys">
       <button data-act="stop" aria-label="סגירה"><svg><use href="#i-x"/></svg></button>
       <button data-act="prev" aria-label="השלב הקודם"><svg><use href="#i-prev"/></svg></button>
@@ -94,7 +97,9 @@
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 17c3-9 6-11 7-8s-3 8 0 8 4-5 9-6"/></symbol>
   <symbol id="i-oval" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.500" ry="6.500"/></symbol>
   <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 8V5h14v3M12 5v14M9 19h6"/></symbol>
-  <symbol id="i-turn" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.500-5.400M17 3v4h-4"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M9.500 5v14"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17ZM12 7.500V12l3 2"/></symbol>
+<symbol id="i-turn" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.500-5.400M17 3v4h-4"/></symbol>
   <symbol id="i-straight" viewBox="0 0 24 24"><path d="M4 12h16M4 9v6M20 9v6"/></symbol>
 </svg>
 <script src="config.js"></script>

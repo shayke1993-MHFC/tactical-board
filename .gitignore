@@ -1,0 +1,6 @@
+build/
+build.log
+shots/
+xcuserdata/
+*.p8
+.DS_Store

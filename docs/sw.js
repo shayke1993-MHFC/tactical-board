@@ -1,0 +1,9 @@
+/* כל גרסה נשמרת בשלמותה ונפתחת מהמכשיר. גרסה חדשה מחליפה אותה רק אחרי שכל הקבצים ירדו. בקשות לשרת המשתמשים לא עוברות כאן */
+const V = "5f50c3fdc2", CACHE = "board-" + V, FILES = ["app.js", "board.js", "cloud.js", "config.js", "fonts/plex-hebrew-300.woff2", "fonts/plex-hebrew-400.woff2", "fonts/plex-hebrew-500.woff2", "fonts/plex-hebrew-600.woff2", "fonts/plex-hebrew-700.woff2", "fonts/plex-latin-300.woff2", "fonts/plex-latin-400.woff2", "fonts/plex-latin-500.woff2", "fonts/plex-latin-600.woff2", "fonts/plex-latin-700.woff2", "icons/192.png", "icons/512.png", "icons/apple.png", "icons/mask.png", "index.html", "manifest.webmanifest", "storage.js", "style.css"];
+const pull = async (c, f) => { const r = await fetch(new Request(f + "?v=" + V, { cache: "reload" })); if (!r.ok) throw new Error(f); await c.put(f, r); };
+self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => Promise.all(["./", ...FILES].map(f => pull(c, f)))).then(() => self.skipWaiting())));
+self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("board-") && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener("fetch", e => {
+  const u = new URL(e.request.url); if (e.request.method !== "GET" || u.origin !== location.origin) return;
+  e.respondWith(caches.open(CACHE).then(c => c.match(e.request.mode === "navigate" ? "./" : e.request, { ignoreSearch: true })).then(r => r || fetch(e.request)));
+});

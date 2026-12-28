@@ -37,17 +37,19 @@ const newBoard = (title, step) => ({
 });
 
 /* קורא גם לוחות מגרסה 2 */
+/* תזמון: באיזה חלק מהמעבר לשלב הבא השחקן זז. מ־0 עד 1. בלי ערך, לאורך כל המעבר */
+const goOf = (from, to) => { from = clamp(from || 0, 0, .85); to = clamp(to || 1, from + .15, 1); return from < .01 && to > .99 ? {} : { go: [+from.toFixed(3), +to.toFixed(3)] }; };
 function readBoard(o) {
   const step = s => ({
-    note: String(s.note || ""),
+    note: String(s.note || ""), ...(+s.pace ? { pace: clamp(+s.pace, .25, 4) } : {}),
     markers: (s.markers || []).map(m => ({
-      id: String(m.id || uid()), kind: ["home", "away", "ball", "text", ...Object.keys(GEAR)].includes(m.kind) ? m.kind : "cone", rot: +m.rot || 0, ...(m.photo ? { photo: String(m.photo) } : {}), ...(m.pid ? { pid: String(m.pid) } : {}), ...(m.size ? { size: clamp(+m.size || 1, .3, 3) } : {}), ...(m.role ? { role: String(m.role).slice(0, 18) } : {}),
+      id: String(m.id || uid()), kind: ["home", "away", "ball", "text", ...Object.keys(GEAR)].includes(m.kind) ? m.kind : "cone", rot: +m.rot || 0, ...(m.photo ? { photo: String(m.photo) } : {}), ...(m.pid ? { pid: String(m.pid) } : {}), ...(m.size ? { size: clamp(+m.size || 1, .3, 3) } : {}), ...(m.role ? { role: String(m.role).slice(0, 18) } : {}), ...(Array.isArray(m.go) ? { go: goOf(+m.go[0], +m.go[1]).go || [0, 1] } : {}),
       x: clamp(+m.x || 0, 0, 1), y: clamp(+m.y || 0, 0, 1),
       number: String(m.number ?? ""), name: String(m.name ?? ""), gk: "gk" in m ? !!m.gk : String(m.number) === "1"
     })),
     marks: (s.marks || []).map(k => ({ ...k, id: k.id || uid() }))
   });
-  if (o.v === 3) return { ...newBoard(""), ...o, steps: o.steps.map(step) };
+  if (o.v === 3) { const { pace, ...rest } = o; return { ...newBoard(""), ...rest, ...(+pace ? { pace: clamp(+pace, .25, 3) } : {}), steps: o.steps.map(step) }; }
   const b = newBoard(o.title || "לוח טקטי"), sceneKey = s => JSON.stringify([s.markers, s.marks]);
   const frames = o.frames || [];
   b.id = o.id || b.id;
@@ -60,7 +62,7 @@ function readBoard(o) {
 /* השלב הבא: כל מי שיצא ממנו חץ כבר נמצא בקצה החץ */
 function advance(s) {
   const next = clone(s), ball = s.markers.find(m => m.kind === "ball");
-  next.note = "";
+  next.note = ""; delete next.pace; for (const m of next.markers) delete m.go;
   next.marks = next.marks.filter(k => k.kind === "ZONE").map(k => ({ ...k, id: uid() }));
   for (const k of s.marks) {
     const from = { x: k.x1, y: k.y1 }, to = { x: k.x2, y: k.y2 };
@@ -78,26 +80,33 @@ function advance(s) {
 const beside = p => ({ x: clamp(p.x - 1.9 / L, .01, .99), y: clamp(p.y + 2.9 / W, .01, .99) });
 
 /* ---------- אנימציה ---------- */
-const HOLD = 900;
-const SPEEDS = { slow: 2600, normal: 1700, fast: 1000 };
-const duration = (b, speed) => b.steps.length * HOLD + (b.steps.length - 1) * SPEEDS[speed];
-function sceneAt(b, ms, speed) {
-  const move = SPEEDS[speed], span = HOLD + move, last = b.steps.length - 1;
-  const i = Math.min(last, Math.floor(ms / span)), t = clamp((ms - i * span - HOLD) / move, 0, 1);
-  return i === last || !t ? { scene: b.steps[i], i, t: 0 } : { scene: between(b.steps[i], b.steps[i + 1], t), i, t };
+/* מהירות: לכל המהלך, ובנוסף לכל מעבר בין שני שלבים. 1 היא הרגילה. השמות הם מגרסאות קודמות */
+const HOLD = 900, MOVE = 1700, SPEEDS = { slow: .65, normal: 1, fast: 1.7 };
+const rateOf = s => SPEEDS[s] || +s || 1;
+const holdMs = s => HOLD / Math.max(1, rateOf(s)), moveMs = (b, i, s) => MOVE / rateOf(s) / (b.steps[i].pace || 1);
+const stepStart = (b, i, s) => { let ms = i * holdMs(s); for (let k = 0; k < Math.min(i, b.steps.length - 1); k++) ms += moveMs(b, k, s); return ms; };
+const duration = (b, s) => stepStart(b, b.steps.length, s);
+function sceneAt(b, ms, s) {
+  const last = b.steps.length - 1; let i = 0; while (i < last && ms >= stepStart(b, i + 1, s)) i++;
+  const t = i === last ? 0 : clamp((ms - stepStart(b, i, s) - holdMs(s)) / moveMs(b, i, s), 0, 1);
+  return !t ? { scene: b.steps[i], i, t: 0 } : { scene: between(b.steps[i], b.steps[i + 1], t), i, t };
 }
-const stepStart = (i, speed) => i * (HOLD + SPEEDS[speed]);
 const curve = (k, t) => {
   const c = control(k), u = 1 - t;
   return { x: u * u * k.x1 + 2 * u * t * c.x + t * t * k.x2, y: u * u * k.y1 + 2 * u * t * c.y + t * t * k.y2 };
 };
 const control = k => k.cx == null ? { x: (k.x1 + k.x2) / 2, y: (k.y1 + k.y2) / 2 } : { x: k.cx, y: k.cy };
+/* כדור שמוביל אותו שחקן זז איתו, אלא אם קבעו לו זמן משלו */
+const carrier = (a, m) => { if (m.kind !== "ball" || m.go) return null; const k = a.marks.find(k => k.kind === "DRIBBLE" && a.markers.some(p => p.id === k.who && metres(p, m) < 5)); return k ? a.markers.find(p => p.id === k.who) : null; };
+const timeOf = (a, m) => m.go || carrier(a, m)?.go || [0, 1];
+const movers = (a, b) => a.markers.filter(m => { const n = b?.markers.find(q => q.id === m.id); return n && metres(m, n) > .4; });
 function between(a, b, t) {
-  const e = t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2, markers = [];
+  const at = m => { const [s, f] = timeOf(a, m); return clamp((t - s) / (f - s), 0, 1); }, ease = u => u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2, markers = [], ball = a.markers.find(m => m.kind === "ball");
+  const owner = k => k.kind === "PASS" ? (ball && metres(ball, { x: k.x1, y: k.y1 }) < 5 ? ball : null) : a.markers.find(m => m.id === k.who);
   for (const m of a.markers) {
     const n = b.markers.find(q => q.id === m.id);
     if (!n) { if (t < .5) markers.push({ ...m, alpha: 1 - 2 * t }); continue; }
-    let x = m.x + (n.x - m.x) * e, y = m.y + (n.y - m.y) * e;
+    const e = ease(at(m)); let x = m.x + (n.x - m.x) * e, y = m.y + (n.y - m.y) * e;
     const k = a.marks.find(k => k.cx != null && ["RUN", "PASS", "DRIBBLE"].includes(k.kind) &&
       metres(m, { x: k.x1, y: k.y1 }) < 5 && metres(n, { x: k.x2, y: k.y2 }) < 5);
     if (k) {
@@ -109,14 +118,14 @@ function between(a, b, t) {
   if (t >= .5) for (const n of b.markers) if (!a.markers.some(m => m.id === n.id)) markers.push({ ...n, alpha: 2 * t - 1 });
   return {
     note: t < .5 ? a.note : b.note, markers,
-    marks: [...a.marks.map(k => ({ ...k, alpha: clamp((1 - t) * 1.6, 0, 1) })),
+    marks: [...a.marks.map(k => { const m = owner(k); return { ...k, alpha: clamp((1 - (m ? at(m) : t)) * 1.6, 0, 1) }; }),
       ...b.marks.map(k => ({ ...k, alpha: clamp(t * 4 - 3, 0, 1) }))].filter(k => k.alpha > 0)
   };
 }
 
 /* ---------- ציור ---------- */
 const LOOKS = {
-  grass: { a: "#34874C", b: "#2E7E45", line: "#FFFFFF", text: "#FFFFFF", run: "#FFFFFF", pass: "#FFE27A", halo: "rgba(8,44,24,.7)", grain: .5 },
+  grass: { a: "#22603F", b: "#1E583A", line: "#F1FAF4", text: "#FFFFFF", run: "#FFFFFF", pass: "#FFE27A", halo: "rgba(5,36,22,.75)", grain: .22 },
   night: { a: "#114634", b: "#0F4030", line: "#CDEBDA", text: "#EFFFF6", run: "#FFFFFF", pass: "#FFE27A", halo: "rgba(2,22,15,.85)", grain: .35 },
   white: { a: "#FFFFFF", b: "#F3F7F4", line: "#2A8A58", text: "#06281B", run: "#06281B", pass: "#D9480F", halo: "rgba(255,255,255,.92)", name: "#0A2A1F", pick: "#1B6B45", grain: 0 }
 };
@@ -210,10 +219,10 @@ function drawPitch(c, w, h, g, k, o) {
     c.save(); c.globalAlpha = k.grain; c.fillStyle = c.createPattern(grass(), "repeat"); c.fillRect(0, 0, w, h); c.restore();
     /* אור מלמעלה והצללה בשוליים */
     const [mx, my] = P(o.view !== "full" ? L * .8 : L / 2, W / 2), R = Math.hypot(w, h) * .62, light = c.createRadialGradient(mx, my, R * .1, mx, my, R);
-    light.addColorStop(0, "rgba(235,255,225,.13)"); light.addColorStop(.5, "rgba(240,255,190,0)"); light.addColorStop(1, "rgba(0,26,14,.38)");
+    light.addColorStop(0, "rgba(235,255,235,.09)"); light.addColorStop(.5, "rgba(235,255,235,0)"); light.addColorStop(.5, "rgba(0,20,12,0)"); light.addColorStop(1, "rgba(0,20,12,.5)");
     c.fillStyle = light; c.fillRect(0, 0, w, h);
   }
-  c.strokeStyle = c.fillStyle = k.line; c.lineWidth = Math.max(1.1, g.s * .19); c.globalAlpha = .86;
+  c.strokeStyle = c.fillStyle = k.line; c.lineWidth = Math.max(1, g.s * .15); c.globalAlpha = .72;
   const box = (x1, y1, x2, y2) => { poly(P(x1, y1), P(x2, y1), P(x2, y2), P(x1, y2)); c.stroke(); };
   const dot = (x, y) => { const [a, b] = P(x, y), r = Math.max(1.6, g.s * .4); c.beginPath(); c.ellipse(a, b, r, r * g.flat, 0, 0, 7); c.fill(); };
   const arc = (x, y, rad, a0, a1) => { c.beginPath(); for (let i = 0; i <= 48; i++) { const a = a0 + (a1 - a0) * i / 48; c.lineTo(...P(x + rad * Math.cos(a), y + rad * Math.sin(a))); } c.stroke(); };

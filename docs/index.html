@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TactiHaifa</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A2E22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TactiHaifa">
+<link rel="apple-touch-icon" href="icons/apple.png">
+<link rel="icon" href="icons/192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="pitch" aria-label="מגרש. גררו שחקנים וציירו מהלכים"></canvas>
+<div id="app">
+  <header>
+    <button class="sq" id="home" data-act="home" aria-label="כל הלוחות"><svg><use href="#i-home"/></svg></button>
+    <button id="name" data-act="rename" aria-label="שינוי שם הלוח"><span id="title"></span><span id="meta"></span></button>
+    <div id="score"></div>
+    <div class="acts">
+      <button class="sq" data-act="undo" id="undo" aria-label="ביטול"><svg><use href="#i-undo"/></svg></button>
+      <button class="sq" data-act="redo" id="redo" aria-label="ביצוע חוזר"><svg><use href="#i-redo"/></svg></button>
+      <button class="sq" data-act="tilt" id="tilt" aria-label="מבט מהיציע"><svg><use href="#i-tilt"/></svg></button>
+      <button class="sq" data-act="panel" id="panel" aria-label="לוח פרטים"><svg><use href="#i-panel"/></svg></button>
+      <button class="sq" data-act="share" aria-label="שיתוף"><svg><use href="#i-share"/></svg></button>
+      <button class="sq" data-act="menu" aria-label="הגדרות"><svg><use href="#i-set"/></svg></button>
+    </div>
+  </header>
+  <div id="stage"></div>
+  <div id="zoomer"><button data-act="zin" aria-label="הגדלת המגרש"><svg><use href="#i-plus"/></svg></button><button data-act="zout" aria-label="הקטנת המגרש"><svg><use href="#i-minus"/></svg></button><button data-act="zfit" id="zfit" aria-label="כל המגרש" hidden><svg><use href="#i-fit"/></svg></button><button data-act="sizes" aria-label="גודל שחקנים וזום"><svg><use href="#i-size"/></svg></button></div>
+  <div id="ctx"></div>
+  <section id="steps" aria-label="שלבי המהלך">
+    <div class="note"><input id="note" maxlength="140" placeholder="מה קורה בשלב הזה?" aria-label="הסבר לשלב"><button class="sq" data-act="stepMenu" aria-label="פעולות לשלב"><svg><use href="#i-more"/></svg></button></div>
+    <div class="track">
+      <button id="play" data-act="play"><svg><use href="#i-play"/></svg><span>הפעלה</span><span id="secs"></span></button>
+      <button id="pace" data-act="pace" aria-label="מהירות האנימציה"></button>
+      <div id="strip"></div>
+    </div>
+  </section>
+  <section id="bench" aria-label="ספסל"></section>
+  <nav id="tools" aria-label="כלים"></nav>
+  <aside id="side" aria-label="פרטים"></aside>
+  <section id="player" aria-label="נגן">
+    <div class="lower"><span id="stepno"></span><p id="caption"></p></div>
+    <div id="segs"></div>
+    <div id="rates" role="group" aria-label="מהירות" hidden></div>
+    <div class="keys">
+      <button data-act="stop" aria-label="סגירה"><svg><use href="#i-x"/></svg></button>
+      <button data-act="prev" aria-label="השלב הקודם"><svg><use href="#i-prev"/></svg></button>
+      <button data-act="toggle" id="toggle" aria-label="הפעלה או השהיה"><svg><use href="#i-pause"/></svg></button>
+      <button data-act="next" aria-label="השלב הבא"><svg><use href="#i-next"/></svg></button>
+      <button data-act="speed" id="speed" aria-label="מהירות"></button>
+    </div>
+  </section>
+</div>
+<main id="lobby"></main>
+<dialog id="sheet"><div id="body"></div></dialog>
+<input type="file" id="pick" accept="image/*" hidden>
+<input type="file" id="pickSquad" accept=".json,application/json" hidden>
+<input type="file" id="pickCrest" accept="image/*" hidden>
+<input type="file" id="pickMany" accept="image/*" multiple hidden>
+<div id="toast" role="status"></div>
+<svg hidden>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5 3.5 9.5 8 14M4 9.5h10a5 5 0 0 1 0 10h-4"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 5 4.500 4.500L16 14m4-4.500H10a5 5 0 0 0 0 10h4"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.500M7.500 8 12 3.500 16.500 8M5 13v7h14v-7"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3.200"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12.500-7.500z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M6 3.500 19 12l-6 1.500L9.500 19z"/></symbol>
+  <symbol id="i-draw" viewBox="0 0 24 24"><path d="M4 19C6 10 11 7 19 6m-5-3 5.500 3-3.500 5"/></symbol>
+  <symbol id="i-erase" viewBox="0 0 24 24"><path d="m4 14 9-9 7 7-8 8H9zM9 9l7 7M12 20h8"/></symbol>
+  <symbol id="i-team" viewBox="0 0 24 24"><path d="M9 4 3 7l2 5 2-.7V20h10v-8.700l2 .7 2-5-6-3c-.5 2-5.500 2-6 0z"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><path d="M4 20 20 4m-9 0h9v9"/></symbol>
+  <symbol id="i-pass" viewBox="0 0 24 24"><path d="M4 20 20 4" stroke-dasharray="4 4"/><path d="M11 4h9v9"/></symbol>
+  <symbol id="i-dribble" viewBox="0 0 24 24"><path d="M4 20c0-5 5-1 5-6s5-1 5-6M13 4h7v7M14 10l6-6"/></symbol>
+  <symbol id="i-line" viewBox="0 0 24 24"><path d="M4 20 20 4"/></symbol>
+  <symbol id="i-zone" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/></symbol>
+  <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="m12 8 4 3-1.500 4.500h-5L8 11z" fill="currentColor"/></symbol>
+  <symbol id="i-cone" viewBox="0 0 24 24"><path d="m12 4 7 16H5zM8.500 13h7"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-3.500-3.500M20 16H6l3.500 3.500"/></symbol>
+  <symbol id="i-tilt" viewBox="0 0 24 24"><path d="M7 6h10l4 13H3zM5.200 12.500h13.600M12 6v13"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="4" width="7" height="7" rx="1.500"/><rect x="4" y="13" width="7" height="7" rx="1.500"/><rect x="13" y="13" width="7" height="7" rx="1.500"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5V4H6a2 2 0 0 0-2 2v10h1"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.300"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.800h6V4M8.500 10h7M8.500 14h7M8.500 18h4"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="i-size" viewBox="0 0 24 24"><circle cx="8" cy="8.500" r="2.500"/><path d="M3.500 17c0-5 9-5 9 0M16 7v10M13.800 9 16 6.800 18.200 9M13.800 15l2.200 2.200 2.200-2.200"/></symbol>
+  <symbol id="i-wall" viewBox="0 0 24 24"><circle cx="5" cy="8" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="8" r="2"/><path d="M2.500 18v-3a2.500 2.500 0 0 1 5 0v3M9.500 18v-3a2.500 2.500 0 0 1 5 0v3M16.500 18v-3a2.500 2.500 0 0 1 5 0v3"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 5h11l-2.500 3.500L17 12H6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.500" r="4"/><path d="M4.500 20c1-5 14-5 15 0"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 17c3-9 6-11 7-8s-3 8 0 8 4-5 9-6"/></symbol>
+  <symbol id="i-oval" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.500" ry="6.500"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 8V5h14v3M12 5v14M9 19h6"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M9.500 5v14"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17ZM12 7.500V12l3 2"/></symbol>
+<symbol id="i-turn" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.500-5.400M17 3v4h-4"/></symbol>
+  <symbol id="i-straight" viewBox="0 0 24 24"><path d="M4 12h16M4 9v6M20 9v6"/></symbol>
+</svg>
+<script src="config.js"></script>
+<script src="storage.js"></script>
+<script>
+/* עדכון אוטומטי: גרסה חדשה יורדת ברקע, ונכנסת רק כשנמצאים בדף הראשי או בדף הכניסה, לא באמצע עבודה */
+if ("serviceWorker" in navigator && isSecureContext) {
+  const sw = navigator.serviceWorker; let had = !!sw.controller, told = false;
+  const enter = async () => {
+    const free = typeof gateOpen === "function" && gateOpen() && !$("sheet").open && !$("a-pass")?.value;
+    if (!free) { if (!told && typeof toast === "function") { told = true; toast("יש גרסה חדשה. היא תיכנס כשתחזור לדף הראשי"); } return setTimeout(enter, 1500); }
+    flush(); if (await raw.done()) location.reload(); else setTimeout(enter, 5000);
+  };
+  sw.addEventListener("controllerchange", () => { if (had) enter(); had = true; });
+  sw.register("sw.js").then(r => { const look = () => { if (!document.hidden) r.update().catch(() => {}); }; document.addEventListener("visibilitychange", look); setInterval(look, 9e5); }).catch(() => {});
+}
+navigator.storage?.persist?.().catch(() => {});
+</script>
+</body>
+</html>
