@@ -273,7 +273,7 @@ dialog .forms svg{background:#22603F}
 .gatein.portal{display:grid;grid-template-columns:minmax(0,1fr);gap:0;place-items:center;min-height:100%;padding:calc(var(--t) + 24px) calc(var(--r) + 20px) calc(var(--b) + 24px) calc(var(--l) + 20px)}
 .portal .shade{position:absolute;inset:0;background:radial-gradient(ellipse 75% 62% at 50% 44%,rgba(6,34,25,.5),rgba(5,28,20,.78) 60%,rgba(4,22,16,.96))}
 .stack{position:relative;display:grid;justify-items:center;width:100%}.badge{width:clamp(60px,10vh,104px);height:clamp(60px,10vh,104px);object-fit:contain}
-.portal h1{width:min(84vw,1240px,126vh);margin:clamp(-26px,-2.200vh,-8px) 0 0;line-height:0}#mark{width:100%;height:auto;overflow:visible;fill:#fff;stroke:none}#mark .pass{fill:none;stroke:#FFE27A;stroke-width:16;stroke-dasharray:52 46;stroke-linecap:round}#mark .ball{fill:#FFE27A}
+.portal h1{width:min(84vw,1240px,126vh);margin:clamp(-26px,-2.200vh,-8px) 0 0;line-height:0}#mark{width:100%;height:auto;overflow:visible;fill:#fff;stroke:none}#mark .pass{fill:none;stroke:#35D07F;stroke-width:16;stroke-dasharray:52 46;stroke-linecap:round}#mark .ball{fill:#35D07F}
 .portal .club{margin:clamp(10px,2.200vh,24px) 0 clamp(26px,6.500vh,72px);color:var(--mist);font-size:clamp(17px,2.300vh,24px)}
 #login{width:100%;max-width:440px;display:grid;gap:12px;text-align:center}#login .bar{height:auto;margin:0;overflow:visible;background:none;display:grid;gap:12px}
 #login label{position:relative;display:block;text-align:start;padding:9px 22px 8px;border:1px solid rgba(255,255,255,.2);border-radius:22px;background:rgba(4,24,17,.55);transition:background .2s,border-color .2s;cursor:text}#login label:focus-within{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.75)}

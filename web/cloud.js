@@ -269,6 +269,7 @@ function startCloud() {
     async leaveShare(k) { const s = cloud.sharedIn.find(s => s.owner + s.id === k); try { await unshare(s.owner, s.id, cloud.session.user.id); openLobby(); } catch (e) { toast(problem(e)); } }
   });
   if (!cloud.session) return;
+  setTimeout(keepDoor, 4000); /* הסמל ושם הקבוצה נשמרים לדף הכניסה של המכשיר הזה */
   if (absorbGuest()) setTimeout(() => toast("הלוחות והסגל מהמכשיר עברו למשתמש שלך"), 900);
   cloud.sharedIn = store.get("v3_shared") || [];
   addEventListener("online", () => syncSoon(300)); document.addEventListener("visibilitychange", () => { if (!document.hidden) syncSoon(300); });
