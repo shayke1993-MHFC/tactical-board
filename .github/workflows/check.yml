@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency: { group: check, cancel-in-progress: true }
+concurrency: { group: check, cancel-in-progress: false }
 jobs:
   check:
     runs-on: macos-15
