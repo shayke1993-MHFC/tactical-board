@@ -218,12 +218,6 @@ body:not([data-mode=anim]) :is(.track,.only-anim,.note .sq){display:none!importa
 .logo{display:block;width:92px;height:92px;object-fit:contain;margin:4px auto 16px}.eye{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;color:var(--soft)}.eye input{width:20px;height:20px;accent-color:var(--deep)}
 @media (max-width:759px),(orientation:portrait){.gatein{padding-top:calc(var(--t) + 74px)}}
 @media (min-width:760px) and (orientation:portrait){#ring{width:min(100%,560px)}}
-#login{order:2;display:grid;gap:14px;width:100%;max-width:420px;margin:6px auto 0}#login label:not(.eye){display:grid;gap:7px;font-size:15px;color:var(--mist)}
-#login input:not([type=checkbox]){height:54px;width:100%;padding:0 18px;border:1px solid rgba(255,255,255,.26);border-radius:16px;background:rgba(255,255,255,.07);color:#fff;font:inherit;font-size:17px;text-align:left}#login input:not([type=checkbox]):focus{outline:0;border-color:#fff;background:rgba(255,255,255,.12)}
-#login input:-webkit-autofill{-webkit-text-fill-color:#fff;box-shadow:0 0 0 60px #12402F inset}#login .eye{color:var(--mist);min-height:36px}#login .eye input{accent-color:#fff}
-#login #a-msg{margin:0;color:#FFC9BC;font-size:15px}#login #a-msg:empty{display:none}#login .go{margin:0;height:56px;background:#fff;color:var(--ink);font-size:17px}#login .go:disabled{opacity:.6}#login small{color:var(--mist);font-size:14px;line-height:1.5}
-@media (min-width:760px) and (orientation:landscape){#door #login{margin:0}}
-@media (max-width:759px){#door.gatein{padding-top:calc(var(--t) + 34px)}#door #ring{width:min(72%,300px)}}
 #pace{flex:none;align-self:start;margin-top:8px;min-width:48px;height:40px;padding:0 10px;border-radius:20px;border:1px solid rgba(255,255,255,.3);font-size:15px;font-weight:500;color:#fff}#pace:disabled{opacity:.4}.ro #pace{display:none}
 #rates{display:flex;gap:4px;width:max-content;max-width:100%;margin:6px auto 2px;padding:5px;border-radius:26px;background:var(--glass);color:#fff}#rates[hidden]{display:none}#rates button{min-width:50px;height:42px;border-radius:21px;font-size:15px}#rates .on{background:#fff;color:var(--deep);font-weight:600}
 #speed{font-weight:600}.hop{display:flex;align-items:center;gap:14px;margin-bottom:10px}.hop span{flex:0 0 92px;font-size:15px;white-space:nowrap}.hop .seg{flex:1}#p-sum{margin:14px 0 0}#sheet .sl+.seg button{font-size:14px}
@@ -274,3 +268,17 @@ dialog .forms svg{background:#22603F}
 @media (min-width:760px) and (max-width:1120px) and (orientation:landscape){.home .way svg{display:none}}
 .home #clubname{min-width:0}.home #clubname span,.home #clubname h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (orientation:landscape) and (max-height:700px){.home .way[data-act=openBoard]{display:none}}
+
+/* ---- דף הכניסה ---- */
+.gatein.portal{display:grid;grid-template-columns:minmax(0,1fr);gap:0;place-items:center;min-height:100%;padding:calc(var(--t) + 24px) calc(var(--r) + 20px) calc(var(--b) + 24px) calc(var(--l) + 20px)}
+.portal .shade{position:absolute;inset:0;background:radial-gradient(ellipse 75% 62% at 50% 44%,rgba(6,34,25,.5),rgba(5,28,20,.78) 60%,rgba(4,22,16,.96))}
+.stack{position:relative;display:grid;justify-items:center;width:100%}.badge{width:clamp(60px,10vh,104px);height:clamp(60px,10vh,104px);object-fit:contain}
+.portal h1{width:min(84vw,1240px,126vh);margin:clamp(-26px,-2.200vh,-8px) 0 0;line-height:0}#mark{width:100%;height:auto;overflow:visible;fill:#fff;stroke:none}#mark .pass{fill:none;stroke:#FFE27A;stroke-width:16;stroke-dasharray:52 46;stroke-linecap:round}#mark .ball{fill:#FFE27A}
+.portal .club{margin:clamp(10px,2.200vh,24px) 0 clamp(26px,6.500vh,72px);color:var(--mist);font-size:clamp(17px,2.300vh,24px)}
+#login{width:100%;max-width:440px;display:grid;gap:12px;text-align:center}#login .bar{height:auto;margin:0;overflow:visible;background:none;display:grid;gap:12px}
+#login label{position:relative;display:block;text-align:start;padding:9px 22px 8px;border:1px solid rgba(255,255,255,.2);border-radius:22px;background:rgba(4,24,17,.55);transition:background .2s,border-color .2s;cursor:text}#login label:focus-within{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.75)}
+#login label span{display:block;font-size:13px;line-height:1.4;color:var(--mist)}#login input{width:100%;height:30px;margin:0;padding:0;border:0;border-radius:0;background:none;color:#fff;font:inherit;font-size:18px;text-align:right;outline:0!important;box-shadow:none}#login input:-webkit-autofill{-webkit-text-fill-color:#fff;transition:background-color 99999s}
+#login label:has(#a-eye){padding-inline-end:82px}#a-eye{position:absolute;inset-inline-end:8px;top:50%;translate:0 -50%;height:44px;padding:0 14px;border-radius:22px;color:var(--mist);font-size:14px}#a-eye:hover{color:#fff}
+#login .go{margin:0;height:60px;border-radius:30px;background:#fff;color:#0A2A1F;font-size:18px}#login .go:disabled{opacity:.6}#login #a-msg{margin:0;color:#FFC9BC;font-size:15px}#login #a-msg:empty{display:none}#login small{color:var(--mist);font-size:14px;line-height:1.5}
+@media (min-width:860px){#login{max-width:900px;gap:16px}#login .bar{display:flex;gap:0;padding:6px;border:1px solid rgba(255,255,255,.2);border-radius:40px;background:rgba(4,24,17,.6);backdrop-filter:blur(14px)}#login label{flex:1;border:0;background:none;border-radius:32px;padding:10px 26px 8px}#login .go{flex:0 0 168px;height:auto;min-height:64px;border-radius:34px}}
+@media (orientation:landscape) and (max-height:480px){.badge{display:none}.portal h1{width:min(60vw,100vh)}.portal .club{margin:4px 0 14px}#login small{display:none}}

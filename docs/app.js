@@ -536,31 +536,38 @@ function nextMatch() {
   const d = new Date(), today = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
   return boards.filter(b => b.mode === "lineup" && b.match?.date >= today).sort((a, b) => (a.match.date + (a.match.time || "")).localeCompare(b.match.date + (b.match.time || "")))[0];
 }
-/* דף הכניסה. אותו מגרש, והעיגול ריק עד שיודעים מי נכנס */
+/* דף הכניסה. שתי הנקודות של ה־i הן שני שחקנים, והכדור עובר ביניהן מעל השם */
+const MARK = "M314 -645V0H254V-645H20V-698H548V-645ZM943 0Q910 0 895 -17Q880 -34 878 -63V-81H873Q856 -38 817 -13Q778 12 718 12Q637 12 593 -28Q549 -67 549 -139Q549 -207 598 -247Q646 -287 757 -287H875V-347Q875 -474 744 -474Q693 -474 659 -452Q625 -431 604 -391L568 -421Q589 -466 632 -495Q676 -524 746 -524Q836 -524 884 -479Q932 -434 932 -353V-50H1001V0ZM726 -37Q757 -37 784 -45Q811 -53 832 -68Q852 -82 864 -102Q875 -123 875 -149V-244H755Q678 -244 644 -220Q609 -195 609 -152V-128Q609 -83 641 -60Q673 -37 726 -37ZM1298 12Q1192 12 1134 -58Q1077 -128 1077 -256Q1077 -384 1134 -454Q1192 -524 1298 -524Q1369 -524 1413 -493Q1457 -462 1480 -411L1432 -387Q1414 -429 1382 -451Q1349 -473 1298 -473Q1220 -473 1179 -423Q1138 -373 1138 -292V-220Q1138 -139 1179 -89Q1220 -39 1298 -39Q1351 -39 1387 -62Q1423 -85 1445 -128L1487 -100Q1462 -49 1416 -18Q1369 12 1298 12ZM1702 0Q1671 0 1655 -17Q1639 -34 1639 -63V-462H1550V-512H1608Q1629 -512 1636 -520Q1644 -529 1644 -551V-655H1696V-512H1812V-462H1696V-50H1804V0ZM1949 -512H2006V0H1949ZM2641 -328H2258V0H2198V-698H2258V-381H2641V-698H2701V0H2641ZM3245 0Q3212 0 3197 -17Q3182 -34 3180 -63V-81H3175Q3158 -38 3119 -13Q3080 12 3020 12Q2939 12 2895 -28Q2851 -67 2851 -139Q2851 -207 2900 -247Q2948 -287 3059 -287H3177V-347Q3177 -474 3046 -474Q2995 -474 2961 -452Q2927 -431 2906 -391L2870 -421Q2891 -466 2934 -495Q2978 -524 3048 -524Q3138 -524 3186 -479Q3234 -434 3234 -353V-50H3303V0ZM3028 -37Q3059 -37 3086 -45Q3113 -53 3134 -68Q3154 -82 3166 -102Q3177 -123 3177 -149V-244H3057Q2980 -244 2946 -220Q2911 -195 2911 -152V-128Q2911 -83 2943 -60Q2975 -37 3028 -37ZM3420 -512H3477V0H3420ZM3687 -462H3599V-512H3687V-655Q3687 -694 3706 -717Q3726 -740 3767 -740H3857V-690H3744V-512H3857V-462H3744V0H3687ZM4324 0Q4291 0 4276 -17Q4261 -34 4259 -63V-81H4254Q4237 -38 4198 -13Q4159 12 4099 12Q4018 12 3974 -28Q3930 -67 3930 -139Q3930 -207 3978 -247Q4027 -287 4138 -287H4256V-347Q4256 -474 4125 -474Q4074 -474 4040 -452Q4006 -431 3985 -391L3949 -421Q3970 -466 4014 -495Q4057 -524 4127 -524Q4217 -524 4265 -479Q4313 -434 4313 -353V-50H4382V0ZM4107 -37Q4138 -37 4165 -45Q4192 -53 4212 -68Q4233 -82 4244 -102Q4256 -123 4256 -149V-244H4136Q4059 -244 4024 -220Q3990 -195 3990 -152V-128Q3990 -83 4022 -60Q4054 -37 4107 -37Z", DOTS = [[1977, -692], [3448, -692]], PEAK = [2712, -1430];
+const wordmark = () => `<svg id="mark" viewBox="-20 -1130 4446 1150" role="img" aria-label="TactiHaifa"><path d="${MARK}"/><path class="pass"/>${DOTS.map(([x, y]) => `<circle class="dot" cx="${x}" cy="${y}" r="54"/>`).join("")}<circle class="ball" r="66"/></svg>`;
 function openLogin() {
   if ($("door")) return;
   stopPlay(); closeSheet(); place(true); document.body.classList.add("gate"); document.body.classList.remove("going");
   const d = raw.get("v3_door") || {}, logo = [d.crest, store.get("v3_crest")].find(c => /^data:image\/png;base64,[\w+/=]+$/.test(c || "")) || "", need = showroom ? "disabled" : "required";
-  $("lobby").innerHTML = `<div class="gatein" id="door"><canvas id="field"></canvas>
-    <div class="gmain"><div id="clubname"><h1>TactiHaifa</h1><span>${esc([d.club || prefs.club, d.team || prefs.team].filter(Boolean).join(", "))}</span></div>
+  $("lobby").innerHTML = `<div class="gatein portal" id="door"><canvas id="field"></canvas><div class="shade"></div>
+    <div class="stack">${logo ? `<img class="badge" src="${logo}" alt="סמל המועדון">` : ""}<h1>${wordmark()}</h1><p class="club">${esc([d.club || prefs.club, d.team || prefs.team].filter(Boolean).join(", "))}</p>
       <form data-act="signIn" id="login">
-        <label>אימייל<input type="email" id="a-email" inputmode="email" autocapitalize="off" autocomplete="username" dir="ltr" ${need} value="${esc(cloud.session?.user.email || d.email || "")}"></label>
-        <label>סיסמה<input type="password" id="a-pass" autocomplete="current-password" dir="ltr" ${need}></label>
-        <label class="eye"><input type="checkbox" onchange="document.getElementById('a-pass').type=this.checked?'text':'password'">הצגת הסיסמה</label>
-        <p id="a-msg" role="alert">${cloud.session?.expired ? "החיבור פג. התחברו שוב, העבודה שלכם שמורה." : ""}</p><button class="go">התחברות</button>
-        <small>${showroom ? "זו תצוגה בלבד. לוחצים התחברות בלי למלא פרטים." : "אין לך משתמש או ששכחת סיסמה? פנה למנהל הצוות."}</small></form></div>
-    <div id="ring"><canvas id="team"></canvas>${logo ? `<div id="crest" class="has"><img src="${logo}" alt="סמל המועדון"></div>` : ""}</div></div>`;
+        <div class="bar"><label><span>אימייל</span><input type="email" id="a-email" inputmode="email" autocapitalize="off" autocomplete="username" dir="ltr" ${need} value="${esc(cloud.session?.user.email || d.email || "")}"></label>
+          <label><span>סיסמה</span><input type="password" id="a-pass" autocomplete="current-password" dir="ltr" ${need}><button type="button" id="a-eye" aria-label="הצגת הסיסמה" aria-pressed="false">הצגה</button></label>
+          <button class="go">התחברות</button></div>
+        <p id="a-msg" role="alert">${cloud.session?.expired ? "החיבור פג. התחברו שוב, העבודה שלכם שמורה." : ""}</p>
+        <small>${showroom ? "זו תצוגה בלבד. לוחצים התחברות בלי למלא פרטים." : "אין לך משתמש או ששכחת סיסמה? פנה למנהל הצוות."}</small></form></div></div>`;
+  $("a-eye").onclick = () => { const p = $("a-pass"), on = p.type === "password"; p.type = on ? "text" : "password"; $("a-eye").textContent = on ? "הסתרה" : "הצגה"; $("a-eye").setAttribute("aria-pressed", on); };
   $("lobby").scrollTop = 0; runDoor(++heroRun);
 }
 function runDoor(run) {
-  const still = matchMedia("(prefers-reduced-motion:reduce)").matches, t0 = performance.now(); let was = "";
-  const fit = (c, d) => { const w = c.clientWidth, h = c.clientHeight; c.width = Math.round(w * d); c.height = Math.round(h * d); const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); return [x, w, h]; };
+  const still = matchMedia("(prefers-reduced-motion:reduce)").matches, t0 = performance.now(), blank = newBoard(""), svg = $("mark"), pass = svg.querySelector(".pass"), ball = svg.querySelector(".ball"), dots = svg.querySelectorAll(".dot");
+  const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], smooth = u => u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; let was = "";
+  /* כמה מהקשת כבר עבר הכדור, מ־from אל to */
+  const fly = (from, to, u, fade) => { const c = mix(from, PEAK, u), at = mix(c, mix(PEAK, to, u), u); pass.setAttribute("d", `M${from}Q${c} ${at}`); pass.style.opacity = fade; ball.setAttribute("cx", at[0]); ball.setAttribute("cy", at[1]); };
   const frame = now => {
     if (run !== heroRun || !$("door")) return;
-    const t = still ? 9999 : Math.max(0, now - t0), on = 1 - (1 - Math.min(1, t / 1300)) ** 3, f = $("field"), key = [f.clientWidth, f.clientHeight, on].join();
-    if (was !== key) { was = key; const [x, w, h] = fit(f, 1.5), a = f.getBoundingClientRect(), b = $("ring").getBoundingClientRect(); drawField(x, w, h, b.left - a.left + b.width / 2, b.top - a.top + b.height / 2, b.width * .36, on); }
-    const [x, w] = fit($("team"), Math.min(2, devicePixelRatio || 1)); drawHuddle(x, w, w * .36, t, true);
-    if (!still) requestAnimationFrame(frame);
+    const f = $("field"), w = f.clientWidth, h = f.clientHeight, key = w + "x" + h, d = Math.min(1.5, devicePixelRatio || 1);
+    if (was !== key) { was = key; f.width = Math.round(w * d); f.height = Math.round(h * d); const x = f.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); const wide = w > h; drawBoard(x, w, h, blank, blank.steps[0], { look: "night", tilt: true, view: "full", vertical: !wide, inset: wide ? { t: h * .1, l: 0, r: 0, b: -h * .16 } : { t: h * .16, l: -w * .3, r: -w * .3, b: -h * .06 } }); }
+    if (still) return fly(DOTS[0], DOTS[1], 1, .9);
+    const t = (now - t0 - 500) % 5200, side = t > 2600 ? 1 : 0, q = Math.max(0, t - side * 2600), u = clamp(q / 1250, 0, 1);
+    fly(DOTS[side], DOTS[1 - side], smooth(u), 1 - clamp((q - 1350) / 700, 0, 1));
+    dots.forEach((c, i) => { const hit = i === side ? clamp(1 - q / 320, 0, 1) : clamp(1 - Math.abs(q - 1290) / 260, 0, 1); c.setAttribute("r", 54 + 26 * hit); });
+    requestAnimationFrame(frame);
   };
   frame(performance.now());
 }
@@ -616,30 +623,6 @@ function bust(img) {
   const mid = rows.slice(Math.floor(rows.length * .15), Math.max(1, Math.floor(rows.length * .5))), med = f => mid.map(f).sort((p, q) => p - q)[mid.length >> 1] || 0;
   const out = { c, top: rows[0]?.[0] || 0, head: Math.max(60, med(q => q[2] - q[1])), cx: med(q => (q[1] + q[2]) / 2) || N / 2 };
   busts.set(img, out); return out;
-}
-/* קווי המגרש סביב העיגול, נמתחים בכניסה */
-function drawField(c, w, h, cx, cy, R, on) {
-  const m = R / 9.15, wide = w > h, bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#0A3225"); bg.addColorStop(1, "#061F17"); c.fillStyle = bg; c.fillRect(0, 0, w, h);
-  c.fillStyle = "rgba(255,255,255,.016)"; for (let i = -20; i < 20; i += 2) wide ? c.fillRect(cx + i * 5.8 * m, 0, 5.8 * m, h) : c.fillRect(0, cy + i * 5.8 * m, w, 5.8 * m);
-  const g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 2.3); g.addColorStop(0, `rgba(72,168,116,${.42 * on})`); g.addColorStop(.5, `rgba(46,128,86,${.18 * on})`); g.addColorStop(1, "rgba(46,128,86,0)"); c.fillStyle = g; c.fillRect(0, 0, w, h);
-  c.strokeStyle = "rgba(255,255,255,.5)"; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * on); c.stroke();
-  c.strokeStyle = "rgba(255,255,255,.2)"; c.lineWidth = 1.2; const gap = R * .34; c.beginPath();
-  if (wide) { c.moveTo(cx, cy - gap); c.lineTo(cx, cy - gap - (cy + 20) * on); c.moveTo(cx, cy + gap); c.lineTo(cx, cy + gap + (h - cy + 20) * on); }
-  else { c.moveTo(cx - gap, cy); c.lineTo(cx - gap - w * on, cy); c.moveTo(cx + gap, cy); c.lineTo(cx + gap + w * on, cy); }
-  c.stroke();
-}
-function drawHuddle(c, w, R, t, empty) {
-  const all = (empty ? [] : squad).map(p => photoOfId(p.photo)).filter(Boolean), n = all.length;
-  if (!n) { /* בלי סגל: אחת־עשרה נקודות */ for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2 + t / 38000; c.fillStyle = "#fff"; c.beginPath(); c.arc(w / 2 + Math.cos(a) * R, w / 2 + Math.sin(a) * R, 5 * clamp(t / 500 - i * .12, 0, 1), 0, 7); c.fill(); } return; }
-  /* כל הסגל: טבעת אחת, וכשהיא מתמלאת שתיים, אחת מכל צד של הקו */
-  const two = n > 13, outer = two ? Math.round(n * .6) : n, far = two ? 1.15 : 1, S = Math.min(R * .53, Math.PI * 2 * R * far / outer * (two ? 1.12 : 1.05), two ? R * .43 : 1e9), turn = t === 9999 ? 0 : t / 60000;
-  const spots = all.map((img, i) => { const out = i < outer, k = out ? outer : n - outer, a = -Math.PI / 2 + ((out ? i : i - outer) + (out ? 0 : .5)) / k * Math.PI * 2 + (out ? turn : -turn), r = R * (out ? far : .74); return { img, i, x: w / 2 + Math.cos(a) * r, y: w / 2 + Math.sin(a) * r }; }).sort((a, b) => a.y - b.y);
-  for (const q of spots) {
-    const u = clamp((t - 350 - q.i * Math.min(55, 900 / n)) / 600, 0, 1), e = 1 - (1 - u) ** 3; c.globalAlpha = e;
-    c.fillStyle = "rgba(3,22,15,.5)"; c.beginPath(); c.ellipse(q.x, q.y + S * .44, S * .4, S * .09, 0, 0, 7); c.fill();
-    c.drawImage(sticker(q.img), q.x - S / 2, q.y - S * .52 + (1 - e) * 16, S, S);
-  }
-  c.globalAlpha = 1;
 }
 /* נכנסים דרך העיגול אל המגרש */
 function through(f) {
