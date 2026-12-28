@@ -80,9 +80,9 @@ const canon = v => Array.isArray(v) ? "[" + v.map(canon).join() + "]" : v && typ
 const digest = v => { const s = canon(v); let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = a * 33 ^ c; b = b * 31 ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36) + s.length.toString(36); };
 const signed = new WeakMap();
 const signature = b => { const s = JSON.stringify(b), was = signed.get(b); if (was?.[0] === s) return was[1]; const { updated, ro, ...rest } = readBoard(JSON.parse(s)), sig = digest(rest); signed.set(b, [s, sig]); return sig; };
-const VIEW = ["look", "token", "face", "names", "photos", "ghost", "speed"];
+const VIEW = ["look", "token", "face", "names", "photos", "ghost", "speed", "plate", "mine"];
 const photosOn = () => prefs.cloudPhotos !== false;
-const profile = () => ({ squad: squad.map(p => ({ id: p.id, number: p.number, name: p.name, gk: !!p.gk, ...(photosOn() && p.photo ? { photo: p.photo } : {}) })), cloudPhotos: photosOn(), view: Object.fromEntries(VIEW.map(k => [k, prefs[k]])), club: prefs.club, team: prefs.team, crest: store.get("v3_crest") });
+const profile = () => ({ squad: squad.map(p => ({ id: p.id, number: p.number, name: p.name, gk: !!p.gk, ...(p.nick ? { nick: p.nick } : {}), ...(photosOn() && p.photo ? { photo: p.photo } : {}) })), cloudPhotos: photosOn(), view: Object.fromEntries(VIEW.map(k => [k, prefs[k]])), club: prefs.club, team: prefs.team, crest: store.get("v3_crest") });
 const enc = encodeURIComponent, mine = () => `owner=eq.${cloud.session.user.id}`;
 const working = () => (sheetFn === timesSheet && $("sheet").open) || drag || pinch || playing || exporting || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "");
 const back1 = { Prefer: "return=representation" };
@@ -176,14 +176,14 @@ async function syncProfile() {
     const d = row.data || {}, dirty = m ? sig !== m.sig : !blank, base = Array.isArray(d.squad) ? d.squad : [];
     /* שחקן בלי תמונה בענן שומר על זו שבמכשיר. אם שני הצדדים השתנו, מאחדים את הסגל */
     const photoFor_ = p => squad.find(q => q.id === p.id)?.photo || squad.find(q => q.name === p.name)?.photo;
-    const next = base.map(p => ({ id: String(p.id), number: String(p.number ?? ""), name: String(p.name ?? "").slice(0, 26), gk: !!p.gk, ...(p.photo || photoFor_(p) ? { photo: String(p.photo || photoFor_(p)) } : {}) }));
+    const next = base.map(p => ({ id: String(p.id), number: String(p.number ?? ""), name: String(p.name ?? "").slice(0, 26), gk: !!p.gk, ...(p.nick ? { nick: String(p.nick).slice(0, 14) } : {}), ...(p.photo || photoFor_(p) ? { photo: String(p.photo || photoFor_(p)) } : {}) }));
     if (!dirty || !m) { prefs.cloudPhotos = d.cloudPhotos !== false; for (const k of VIEW) if (d.view && typeof d.view[k] === typeof prefs[k]) prefs[k] = d.view[k]; if (!LOOKS[prefs.look]) prefs.look = "grass"; if (!SPEEDS[prefs.speed]) prefs.speed = "normal"; }
     if (dirty) { /* מיזוג מול הסגל מהסנכרון האחרון: מה ששונה או נמחק כאן נשמר, וכך גם מה ששונה שם */
       const was = new Map((m?.squad || []).map(p => [p.id, p]));
       for (const p of squad) {
         const q = next.find(q => q.id === p.id) || (!was.has(p.id) && next.find(q => q.name === p.name)), w = was.get(p.id);
-        if (q) { if (w) for (const k of ["number", "name", "gk", "photo"]) if ((p[k] || "") !== (w[k] || "")) q[k] = p[k]; }
-        else if (!w || ["number", "name", "gk"].some(k => (p[k] || "") !== (w[k] || ""))) next.push(p);
+        if (q) { if (w) for (const k of ["number", "name", "gk", "photo", "nick"]) if ((p[k] || "") !== (w[k] || "")) q[k] = p[k]; }
+        else if (!w || ["number", "name", "gk", "nick"].some(k => (p[k] || "") !== (w[k] || ""))) next.push(p);
       }
       const here = new Set(squad.map(p => p.id)); for (const id of was.keys()) if (!here.has(id)) { const i = next.findIndex(q => q.id === id); if (i >= 0) next.splice(i, 1); }
     }

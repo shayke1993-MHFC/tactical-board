@@ -43,13 +43,13 @@ function readBoard(o) {
   const step = s => ({
     note: String(s.note || ""), ...(+s.pace ? { pace: clamp(+s.pace, .25, 4) } : {}),
     markers: (s.markers || []).map(m => ({
-      id: String(m.id || uid()), kind: ["home", "away", "ball", "text", ...Object.keys(GEAR)].includes(m.kind) ? m.kind : "cone", rot: +m.rot || 0, ...(m.photo ? { photo: String(m.photo) } : {}), ...(m.pid ? { pid: String(m.pid) } : {}), ...(m.size ? { size: clamp(+m.size || 1, .3, 3) } : {}), ...(m.role ? { role: String(m.role).slice(0, 18) } : {}), ...(Array.isArray(m.go) ? { go: goOf(+m.go[0], +m.go[1]).go || [0, 1] } : {}),
+      id: String(m.id || uid()), kind: ["home", "away", "ball", "text", ...Object.keys(GEAR)].includes(m.kind) ? m.kind : "cone", rot: +m.rot || 0, ...(m.photo ? { photo: String(m.photo) } : {}), ...(m.pid ? { pid: String(m.pid) } : {}), ...(m.size ? { size: clamp(+m.size || 1, .3, 3) } : {}), ...(m.nick ? { nick: String(m.nick).slice(0, 14) } : {}), ...(m.role ? { role: String(m.role).slice(0, 18) } : {}), ...(Array.isArray(m.go) ? { go: goOf(+m.go[0], +m.go[1]).go || [0, 1] } : {}),
       x: clamp(+m.x || 0, 0, 1), y: clamp(+m.y || 0, 0, 1),
       number: String(m.number ?? ""), name: String(m.name ?? ""), gk: "gk" in m ? !!m.gk : String(m.number) === "1"
     })),
     marks: (s.marks || []).map(k => ({ ...k, id: k.id || uid() }))
   });
-  if (o.v === 3) { const { pace, ...rest } = o; return { ...newBoard(""), ...rest, ...(+pace ? { pace: clamp(+pace, .25, 3) } : {}), steps: o.steps.map(step) }; }
+  if (o.v === 3) { const { pace, ...rest } = o; return { ...newBoard(""), ...rest, ...(+pace ? { pace: clamp(+pace, .25, 3) } : {}), ...(o.hold !== undefined ? { hold: clamp(+o.hold || 0, 0, 1) } : {}), steps: o.steps.map(step) }; }
   const b = newBoard(o.title || "לוח טקטי"), sceneKey = s => JSON.stringify([s.markers, s.marks]);
   const frames = o.frames || [];
   b.id = o.id || b.id;
@@ -83,13 +83,14 @@ const beside = p => ({ x: clamp(p.x - 1.9 / L, .01, .99), y: clamp(p.y + 2.9 / W
 /* מהירות: לכל המהלך, ובנוסף לכל מעבר בין שני שלבים. 1 היא הרגילה. השמות הם מגרסאות קודמות */
 const HOLD = 900, MOVE = 1700, SPEEDS = { slow: .65, normal: 1, fast: 1.7 };
 const rateOf = s => SPEEDS[s] || +s || 1;
-const holdMs = s => HOLD / Math.max(1, rateOf(s)), moveMs = (b, i, s) => MOVE / rateOf(s) / (b.steps[i].pace || 1);
-const stepStart = (b, i, s) => { let ms = i * holdMs(s); for (let k = 0; k < Math.min(i, b.steps.length - 1); k++) ms += moveMs(b, k, s); return ms; };
+/* b.hold: כמה עוצרים בין השלבים. 1 עצירה רגילה, 0 תנועה רציפה. בתחילה ובסוף תמיד יש רגע לראות */
+const holdMs = (b, i, s) => HOLD / Math.max(1, rateOf(s)) * (i === 0 ? Math.max(.6, b.hold ?? 1) : i >= b.steps.length - 1 ? 1 : b.hold ?? 1), moveMs = (b, i, s) => MOVE / rateOf(s) / (b.steps[i].pace || 1);
+const stepStart = (b, i, s) => { let ms = 0; for (let k = 0; k < i; k++) ms += holdMs(b, k, s) + (k < b.steps.length - 1 ? moveMs(b, k, s) : 0); return ms; };
 const duration = (b, s) => stepStart(b, b.steps.length, s);
 function sceneAt(b, ms, s) {
   const last = b.steps.length - 1; let i = 0; while (i < last && ms >= stepStart(b, i + 1, s)) i++;
-  const t = i === last ? 0 : clamp((ms - stepStart(b, i, s) - holdMs(s)) / moveMs(b, i, s), 0, 1);
-  return !t ? { scene: b.steps[i], i, t: 0 } : { scene: between(b.steps[i], b.steps[i + 1], t), i, t };
+  const t = i === last ? 0 : clamp((ms - stepStart(b, i, s) - holdMs(b, i, s)) / moveMs(b, i, s), 0, 1);
+  return !t ? { scene: b.steps[i], i, t: 0 } : { scene: between(b.steps[i], b.steps[i + 1], t, (b.hold ?? 1) < .2 ? { prev: b.steps[i - 1], next: b.steps[i + 2] } : null), i, t };
 }
 const curve = (k, t) => {
   const c = control(k), u = 1 - t;
@@ -100,13 +101,21 @@ const control = k => k.cx == null ? { x: (k.x1 + k.x2) / 2, y: (k.y1 + k.y2) / 2
 const carrier = (a, m) => { if (m.kind !== "ball" || m.go) return null; const k = a.marks.find(k => k.kind === "DRIBBLE" && a.markers.some(p => p.id === k.who && metres(p, m) < 5)); return k ? a.markers.find(p => p.id === k.who) : null; };
 const timeOf = (a, m) => m.go || carrier(a, m)?.go || [0, 1];
 const movers = (a, b) => a.markers.filter(m => { const n = b?.markers.find(q => q.id === m.id); return n && metres(m, n) > .4; });
-function between(a, b, t) {
+/* flow: בתנועה רציפה מי שממשיך לזוז גם בשלב הבא לא מאט באמצע, ומסירה עפה במהירות קבועה */
+function between(a, b, t, flow) {
   const at = m => { const [s, f] = timeOf(a, m); return clamp((t - s) / (f - s), 0, 1); }, ease = u => u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2, markers = [], ball = a.markers.find(m => m.kind === "ball");
   const owner = k => k.kind === "PASS" ? (ball && metres(ball, { x: k.x1, y: k.y1 }) < 5 ? ball : null) : a.markers.find(m => m.id === k.who);
+  const gait = (m, n) => {
+    if (!flow) return ease;
+    const lead = carrier(a, m); if (m.kind === "ball" && !lead) return u => u;
+    const who = lead || m, to = b.markers.find(q => q.id === who.id) || n, here = metres(who, to), [s, f] = timeOf(a, who); if (here < .4) return ease;
+    const side = (p, q, early) => { const x = p?.markers.find(k => k.id === who.id), y = q?.markers.find(k => k.id === who.id), d = x && y ? metres(x, y) : 0; if (d < .4) return 0; const [ps, pf] = timeOf(p, x); return (early ? pf > .98 && s < .02 : ps < .02 && f > .98) ? Math.min(1, d / here) : 0; };
+    const v0 = side(flow.prev, a, true), v1 = side(b, flow.next, false); return v0 || v1 ? u => (v0 + v1 - 2) * u ** 3 + (3 - 2 * v0 - v1) * u ** 2 + v0 * u : ease;
+  };
   for (const m of a.markers) {
     const n = b.markers.find(q => q.id === m.id);
     if (!n) { if (t < .5) markers.push({ ...m, alpha: 1 - 2 * t }); continue; }
-    const e = ease(at(m)); let x = m.x + (n.x - m.x) * e, y = m.y + (n.y - m.y) * e;
+    const e = gait(m, n)(at(m)); let x = m.x + (n.x - m.x) * e, y = m.y + (n.y - m.y) * e;
     const k = a.marks.find(k => k.cx != null && ["RUN", "PASS", "DRIBBLE"].includes(k.kind) &&
       metres(m, { x: k.x1, y: k.y1 }) < 5 && metres(n, { x: k.x2, y: k.y2 }) < 5);
     if (k) {
@@ -127,6 +136,7 @@ function between(a, b, t) {
 const LOOKS = {
   grass: { a: "#22603F", b: "#1E583A", line: "#F1FAF4", text: "#FFFFFF", run: "#FFFFFF", pass: "#FFE27A", halo: "rgba(5,36,22,.75)", grain: .22 },
   night: { a: "#114634", b: "#0F4030", line: "#CDEBDA", text: "#EFFFF6", run: "#FFFFFF", pass: "#FFE27A", halo: "rgba(2,22,15,.85)", grain: .35 },
+  paper: { a: "#F3F3F1", b: "#EEEEEB", line: "#141A17", text: "#0A2A1F", run: "#141A17", pass: "#D9480F", halo: "rgba(255,255,255,.92)", name: "#0A2A1F", pick: "#1B6B45", grain: 0 },
   white: { a: "#FFFFFF", b: "#F3F7F4", line: "#2A8A58", text: "#06281B", run: "#06281B", pass: "#D9480F", halo: "rgba(255,255,255,.92)", name: "#0A2A1F", pick: "#1B6B45", grain: 0 }
 };
 const inkOn = hex => {
@@ -137,7 +147,7 @@ const shade = (hex, f) => "#" + [1, 3, 5].map(i => Math.round(clamp(parseInt(hex
 
 /* מיפוי מהמגרש למסך. במבט יציע זו הטלה פרספקטיבית אמיתית, עם היפוך לצורך גרירה */
 function layout(w, h, o) {
-  const x0 = o.view === "half" ? L / 2 - 1 : o.view === "third" ? L - 37 : 0, len = L - x0, pad = o.inset || { t: 0, r: 0, b: 0, l: 0 }, m = 3.4, K = .5;
+  const own = o.view === "own", xe = own ? L / 2 + 10.5 : L, x0 = o.view === "half" ? L / 2 - 1 : o.view === "third" ? L - 37 : 0, len = xe - x0, pad = o.inset || { t: 0, r: 0, b: 0, l: 0 }, m = 3.4, K = .5;
   const iw = Math.max(20, w - pad.l - pad.r), ih = Math.max(20, h - pad.t - pad.b);
   const gw = o.vertical ? W : len, gh = o.vertical ? len : W, tilt = !!o.tilt;
   const s0 = Math.min(iw / (gw + 2 * m), ih / ((gh + 2 * m) * (tilt ? .56 : 1)));
@@ -145,12 +155,12 @@ function layout(w, h, o) {
   const ox = pad.l + (iw - gw * s0) / 2, oy = pad.t + (ih - A) / 2, cx = pad.l + iw / 2, base = oy + A;
   const depth = v => 1 / (1 + K * (1 - v / gh));
   const put0 = (u, v) => { if (!tilt) return [ox + u * s0, oy + v * s0]; const q = depth(v); return [cx + (u - gw / 2) * s0 * q, base - A * (1 + K) * (1 - v / gh) * q]; };
-  const uv = (x, y) => o.vertical ? [y * W, (1 - x) * L] : [x * L - x0, y * W];
+  const uv = (x, y) => o.vertical ? [y * W, xe - x * L] : [x * L - x0, y * W];
   const from0 = (px, py) => {
     let u, v;
     if (tilt) { const t = (base - py) / A, d = t / Math.max(.05, 1 + K - K * t); v = (1 - d) * gh; u = (px - cx) * (1 + K * d) / s0 + gw / 2; }
     else { u = (px - ox) / s0; v = (py - oy) / s0; }
-    return o.vertical ? { x: 1 - v / L, y: u / W } : { x: (u + x0) / L, y: v / W };
+    return o.vertical ? { x: (xe - v) / L, y: u / W } : { x: (u + x0) / L, y: v / W };
   };
   /* cam: כמה מקרבים (z) ולאיזו נקודה במגרש */
   const z = o.cam?.z || 1, mid = [pad.l + iw / 2, pad.t + ih / 2], f = z !== 1 ? put0(...uv(o.cam.x, o.cam.y)) : mid, s = s0 * z;
@@ -163,13 +173,16 @@ function layout(w, h, o) {
     mid, base: { at: (x, y) => put0(...uv(x, y)), from: from0 },
     from: (px, py) => z === 1 ? from0(px, py) : from0((px - mid[0]) / z + f[0], (py - mid[1]) / z + f[1]),
     /* מרכז האסימון וגודלו; במבט יציע הוא עומד על הדשא */
-    spot(m) { const [x, y] = g.at(m.x, m.y), r = g.r * g.q(m.x, m.y) * (tilt ? 1.15 : 1) * (m.size || 1); return { x, y: y - (tilt && isPlayer(m) ? r * .8 : 0), r, ground: y }; }
+    spot(m) { let [x, y] = g.at(m.x, m.y); const r = g.r * g.q(m.x, m.y) * (tilt ? 1.15 : 1) * (m.size || 1);
+      /* כדור אצל שחקן נצמד לפינה שלו, כדי לא להסתיר את המספר */
+      if (m.kind === "ball") for (const p of g.near || []) { const [a, b] = g.at(p.x, p.y), d = Math.hypot(a - x, b - y), R = r * 2.1; if (d < R) { const k = 1 - d / R; x += r * .8 * k; y -= r * (tilt ? 1.6 : .95) * k; break; } }
+      return { x, y: y - (tilt && isPlayer(m) ? r * .8 : 0), r, ground: y }; }
   };
   return g;
 }
 
 function drawBoard(c, w, h, board, scene, o) {
-  const k = LOOKS[o.look], g = layout(w, h, o);
+  const k = LOOKS[o.look], g = layout(w, h, o); o = { ...o, teams: board }; g.near = scene.markers.filter(isPlayer);
   c.save(); c.lineJoin = c.lineCap = "round";
   if (o.lite || o.live) drawPitch(c, w, h, g, k, o); else c.drawImage(pitchImage(w, h, c.getTransform().a, g, k, o), 0, 0, w, h);
   if (o.ghost) drawGhost(c, g, o.ghost, scene, k);
@@ -218,15 +231,15 @@ function drawPitch(c, w, h, g, k, o) {
   if (k.grain && !o.lite) {
     c.save(); c.globalAlpha = k.grain; c.fillStyle = c.createPattern(grass(), "repeat"); c.fillRect(0, 0, w, h); c.restore();
     /* אור מלמעלה והצללה בשוליים */
-    const [mx, my] = P(o.view !== "full" ? L * .8 : L / 2, W / 2), R = Math.hypot(w, h) * .62, light = c.createRadialGradient(mx, my, R * .1, mx, my, R);
+    const [mx, my] = P(o.view === "own" ? L * .28 : o.view !== "full" ? L * .8 : L / 2, W / 2), R = Math.hypot(w, h) * .62, light = c.createRadialGradient(mx, my, R * .1, mx, my, R);
     light.addColorStop(0, "rgba(235,255,235,.09)"); light.addColorStop(.5, "rgba(235,255,235,0)"); light.addColorStop(.5, "rgba(0,20,12,0)"); light.addColorStop(1, "rgba(0,20,12,.5)");
     c.fillStyle = light; c.fillRect(0, 0, w, h);
   }
-  c.strokeStyle = c.fillStyle = k.line; c.lineWidth = Math.max(1, g.s * .15); c.globalAlpha = .72;
+  c.strokeStyle = c.fillStyle = k.line; c.lineWidth = Math.max(1, g.s * (o.look === "paper" ? .21 : .15)); c.globalAlpha = o.look === "paper" ? .95 : .72;
   const box = (x1, y1, x2, y2) => { poly(P(x1, y1), P(x2, y1), P(x2, y2), P(x1, y2)); c.stroke(); };
   const dot = (x, y) => { const [a, b] = P(x, y), r = Math.max(1.6, g.s * .4); c.beginPath(); c.ellipse(a, b, r, r * g.flat, 0, 0, 7); c.fill(); };
   const arc = (x, y, rad, a0, a1) => { c.beginPath(); for (let i = 0; i <= 48; i++) { const a = a0 + (a1 - a0) * i / 48; c.lineTo(...P(x + rad * Math.cos(a), y + rad * Math.sin(a))); } c.stroke(); };
-  const half = o.view !== "full", H = L / 2, T = 2 * Math.PI, d = Math.acos(5.5 / 9.15), q = Math.PI / 2;
+  const half = o.view !== "full" && o.view !== "own", H = L / 2, T = 2 * Math.PI, d = Math.acos(5.5 / 9.15), q = Math.PI / 2;
   box(half ? H : 0, 0, L, W);
   if (half) arc(H, W / 2, 9.15, -q, q); else { box(H, 0, L, W); arc(H, W / 2, 9.15, 0, T); }
   dot(H, W / 2);
@@ -418,27 +431,40 @@ function drawMarker(c, g, m, board, k, o) {
       /* מגנט: צל, דופן, שפה לבנה ופנים */
       if (!g.tilt) { c.fillStyle = "rgba(4,36,20,.26)"; c.beginPath(); c.ellipse(0, r * .24, r * 1.1, r * 1.06, 0, 0, 7); c.fill(); }
       c.fillStyle = "#fff"; c.beginPath(); c.arc(0, 0, r * 1.06, 0, 7); c.fill();
+      if (k.grain === 0) { c.strokeStyle = m.gk ? "#0A2A1F" : board_({ teams: board }, m); c.lineWidth = Math.max(.9, r * .11); c.stroke(); }
     }
     const q = o.token === "shirt" ? r : r * .94;
     c.save(); shape(q); c.clip(); m.gk ? kitFill(c, r, {}, color) : kitFill(c, r, team, color);
     if (!o.lite) { const f = c.createLinearGradient(0, -r, 0, r); f.addColorStop(0, "rgba(255,255,255,.12)"); f.addColorStop(1, "rgba(0,0,0,.1)"); c.fillStyle = f; c.fillRect(-r * 1.3, -r * 1.3, r * 2.6, r * 2.6); }
     c.restore();
     c.textAlign = "center"; c.textBaseline = "alphabetic"; c.direction = "ltr"; c.font = `600 ${r * (m.number.length > 1 ? 1.08 : 1.24)}px "Plex Hebrew", sans-serif`;
-    if (!plain) { c.strokeStyle = color; c.lineWidth = r * .36; c.strokeText(m.number, 0, r * .42); }
+    if (!plain) { c.strokeStyle = color; c.lineWidth = r * (team.kit === "half" ? .17 : .36); c.strokeText(m.number, 0, r * .42); }
     c.fillStyle = inkOn(color); c.fillText(m.number, 0, r * .42);
     drawLabel(c, m, k, o, r, r * 2.1);
   }
   c.restore();
 }
 /* שם, ומתחתיו התפקיד בנייח */
+/* צבע המסגרת של תווית השם: הצבע הכהה מבין שני צבעי הקבוצה */
+const board_ = (o, m) => { const t = o.teams?.[m.kind]; return !t ? "#0A2A1F" : inkOn(t.color) === "#FFFFFF" ? t.color : t.second && inkOn(t.second) === "#FFFFFF" ? t.second : "#0A2A1F"; };
 function drawLabel(c, m, k, o, r, y) {
   if (!o.names || o.lite) return;
+  const shown = m.nick || m.name;
+  if (o.plate && shown) {
+    const q = Math.max((o.unit || 9.5) * .92, r * .72), t = shown.length > 14 ? shown.slice(0, 13) + "…" : shown, edge = m.gk ? "#0A2A1F" : board_(o, m);
+    c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.font = `600 ${q}px "Plex Hebrew", sans-serif`;
+    const w = Math.max(c.measureText(t).width + q * .9, r * 2.1), h = q * 1.36, top = Math.max(y - q * .95, r * .92);
+    c.fillStyle = "#fff"; c.strokeStyle = edge; c.lineWidth = Math.max(.9, r * .09); c.beginPath(); c.roundRect(-w / 2, top, w, h, q * .22); c.fill(); c.stroke();
+    c.fillStyle = "#0A2A1F"; c.fillText(t, 0, top + q * 1.02); y = top + h + q * .9;
+    if (m.role) { c.font = `500 ${q * .88}px "Plex Hebrew", sans-serif`; c.strokeStyle = k.halo; c.lineWidth = q * .25; c.fillStyle = k.name ? "#1B6B45" : "#CFF3DF"; c.strokeText(m.role, 0, y); c.fillText(m.role, 0, y); }
+    return;
+  }
   const z = Math.max(o.unit || 9.5, r * .8), cut = t => t.length > 14 ? t.slice(0, 13) + "…" : t;
   c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.strokeStyle = k.halo; c.lineWidth = Math.max(2.5, z * .25);
   const put = (t, w, color, q) => { c.font = `${w} ${q}px "Plex Hebrew", sans-serif`; c.fillStyle = color; const max = Math.max(r * 4.5, 62 * q / 10);
     if (o.labels) { const { x, y: cy } = o.at, w = Math.min(max, c.measureText(t).width) / 2 + 1, box = [x - w, cy + y - q * .8, x + w, cy + y + q * .2]; if (o.labels.some(b => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) return; o.labels.push(box); }
     c.strokeText(t, 0, y, max); c.fillText(t, 0, y, max); y += q * 1.12; };
-  y = Math.max(y, r * 1.2 + z * .8); if (m.name) put(cut(m.name), 500, k.name || "#fff", z); if (m.role) put(m.role, 500, k.name ? "#1B6B45" : "#CFF3DF", m.name ? z * .92 : z);
+  y = Math.max(y, r * 1.2 + z * .8); if (shown) put(cut(shown), 500, k.name || "#fff", z); if (m.role) put(m.role, 500, k.name ? "#1B6B45" : "#CFF3DF", shown ? z * .92 : z);
 }
 /* אסימון עם תמונה: טבעת בצבעי הקבוצה ותג מספר */
 function drawPhoto(c, g, m, board, k, o, img, r, drop) {
