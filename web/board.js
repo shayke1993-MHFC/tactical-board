@@ -296,7 +296,7 @@ function drawMark(c, g, m, k, selected, o = {}) {
     for (let x = l - (b - t); x < R; x += r * .8) { c.moveTo(x, b); c.lineTo(x + b - t, t); }
     c.stroke(); c.restore();
     zonePath(c, g, m); c.lineWidth = selected ? r * .22 : r * .12; c.stroke();
-    if ((m.dim || selected) && !o.lite) { /* מידות השטח במטרים, על הקו הקרוב */
+    if ((m.dim || selected) && !o.lite && !o.bare) { /* מידות השטח במטרים, על הקו הקרוב */
       const t = `${Math.round(Math.abs(m.x2 - m.x1) * L)}×${Math.round(Math.abs(m.y2 - m.y1) * W)} מ׳`, z = Math.max(o.unit || 11, r * .72); c.globalAlpha = m.alpha ?? 1; c.font = `500 ${z}px "Plex Hebrew", sans-serif`; c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
       const w = c.measureText(t).width + z, X = m.oval ? (l + R) / 2 : Math.min(...pts.filter(p => p[1] > b - 3).map(p => p[0])) + w / 2; c.fillStyle = "#fff"; c.beginPath(); c.roundRect(X - w / 2, b - z * .8, w, z * 1.6, z * .4); c.fill(); c.lineWidth = Math.max(1, z * .09); c.stroke(); c.fillStyle = "#06281B"; c.fillText(t, X, b + z * .36);
     }
