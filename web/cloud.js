@@ -80,7 +80,7 @@ const canon = v => Array.isArray(v) ? "[" + v.map(canon).join() + "]" : v && typ
 const digest = v => { const s = canon(v); let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = a * 33 ^ c; b = b * 31 ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36) + s.length.toString(36); };
 const signed = new WeakMap();
 const signature = b => { const s = JSON.stringify(b), was = signed.get(b); if (was?.[0] === s) return was[1]; const { updated, ro, ...rest } = readBoard(JSON.parse(s)), sig = digest(rest); signed.set(b, [s, sig]); return sig; };
-const VIEW = ["look", "token", "face", "names", "photos", "ghost", "speed", "plate", "mine"];
+const VIEW = ["look", "token", "face", "names", "photos", "ghost", "speed", "plate", "mine", "dash"];
 const photosOn = () => prefs.cloudPhotos !== false;
 const profile = () => ({ squad: squad.map(p => ({ id: p.id, number: p.number, name: p.name, gk: !!p.gk, ...(p.nick ? { nick: p.nick } : {}), ...(photosOn() && p.photo ? { photo: p.photo } : {}) })), cloudPhotos: photosOn(), view: Object.fromEntries(VIEW.map(k => [k, prefs[k]])), club: prefs.club, team: prefs.team, crest: store.get("v3_crest") });
 const enc = encodeURIComponent, mine = () => `owner=eq.${cloud.session.user.id}`;

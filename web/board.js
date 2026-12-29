@@ -41,10 +41,10 @@ const newBoard = (title, step) => ({
 const goOf = (from, to) => { from = clamp(from || 0, 0, .85); to = clamp(to || 1, from + .15, 1); return from < .01 && to > .99 ? {} : { go: [+from.toFixed(3), +to.toFixed(3)] }; };
 function readBoard(o) {
   const step = s => ({
-    note: String(s.note || ""), ...(+s.pace ? { pace: clamp(+s.pace, .25, 4) } : {}),
+    note: String(s.note || ""), ...(s.drill && typeof s.drill === "object" ? { drill: { ...s.drill } } : {}), ...(+s.pace ? { pace: clamp(+s.pace, .25, 4) } : {}),
     markers: (s.markers || []).map(m => ({
-      id: String(m.id || uid()), kind: ["home", "away", "ball", "text", ...Object.keys(GEAR)].includes(m.kind) ? m.kind : "cone", rot: +m.rot || 0, ...(m.photo ? { photo: String(m.photo) } : {}), ...(m.pid ? { pid: String(m.pid) } : {}), ...(m.size ? { size: clamp(+m.size || 1, .3, 3) } : {}), ...(m.nick ? { nick: String(m.nick).slice(0, 14) } : {}), ...(m.role ? { role: String(m.role).slice(0, 18) } : {}), ...(Array.isArray(m.go) ? { go: goOf(+m.go[0], +m.go[1]).go || [0, 1] } : {}),
-      x: clamp(+m.x || 0, 0, 1), y: clamp(+m.y || 0, 0, 1),
+      id: String(m.id || uid()), kind: ["home", "away", "ball", "text", ...Object.keys(GEAR)].includes(m.kind) ? m.kind : "cone", rot: +m.rot || 0, ...(m.photo ? { photo: String(m.photo) } : {}), ...(m.pid ? { pid: String(m.pid) } : {}), ...(m.size ? { size: clamp(+m.size || 1, .3, 3) } : {}), ...(m.nick ? { nick: String(m.nick).slice(0, 14) } : {}), ...(/^#[0-9a-f]{6}$/i.test(m.bib || "") ? { bib: m.bib } : {}), ...(m.role ? { role: String(m.role).slice(0, 18) } : {}), ...(Array.isArray(m.go) ? { go: goOf(+m.go[0], +m.go[1]).go || [0, 1] } : {}),
+      x: clamp(+m.x || 0, -.12, 1.12), y: clamp(+m.y || 0, -.2, 1.2),
       number: String(m.number ?? ""), name: String(m.name ?? ""), gk: "gk" in m ? !!m.gk : String(m.number) === "1"
     })),
     marks: (s.marks || []).map(k => ({ ...k, id: k.id || uid() }))
@@ -147,7 +147,7 @@ const shade = (hex, f) => "#" + [1, 3, 5].map(i => Math.round(clamp(parseInt(hex
 
 /* מיפוי מהמגרש למסך. במבט יציע זו הטלה פרספקטיבית אמיתית, עם היפוך לצורך גרירה */
 function layout(w, h, o) {
-  const own = o.view === "own", xe = own ? L / 2 + 10.5 : L, x0 = o.view === "half" ? L / 2 - 1 : o.view === "third" ? L - 37 : 0, len = xe - x0, pad = o.inset || { t: 0, r: 0, b: 0, l: 0 }, m = 3.4, K = .5;
+  const own = o.view === "own", xe = own ? L / 2 + 10.5 : L, x0 = o.view === "half" ? L / 2 - 1 : o.view === "third" ? L - 37 : 0, len = xe - x0, pad = o.inset || { t: 0, r: 0, b: 0, l: 0 }, m = o.roomy ? 8 : 3.4, K = .5;
   const iw = Math.max(20, w - pad.l - pad.r), ih = Math.max(20, h - pad.t - pad.b);
   const gw = o.vertical ? W : len, gh = o.vertical ? len : W, tilt = !!o.tilt;
   const s0 = Math.min(iw / (gw + 2 * m), ih / ((gh + 2 * m) * (tilt ? .56 : 1)));
@@ -186,7 +186,7 @@ function drawBoard(c, w, h, board, scene, o) {
   c.save(); c.lineJoin = c.lineCap = "round";
   if (o.lite || o.live) drawPitch(c, w, h, g, k, o); else c.drawImage(pitchImage(w, h, c.getTransform().a, g, k, o), 0, 0, w, h);
   if (o.ghost) drawGhost(c, g, o.ghost, scene, k);
-  for (const m of [...scene.marks].sort((a, b) => (b.kind === "ZONE") - (a.kind === "ZONE"))) drawMark(c, g, m, k, o.selected === m.id);
+  for (const m of [...scene.marks].sort((a, b) => (b.kind === "ZONE") - (a.kind === "ZONE"))) drawMark(c, g, m, k, o.selected === m.id, o);
   o.labels = o.tidy ? [] : null;
   const order = m => m.kind === "ball" ? 3 : m.kind === "home" ? 2 : m.kind === "away" ? 1 : m.kind === "text" ? 4 : 0;
   const rank = m => g.tilt && isPlayer(m) ? 1 : order(m);
@@ -198,7 +198,7 @@ function drawBoard(c, w, h, board, scene, o) {
 /* המגרש מצויר פעם אחת ונשמר, כך שהאנימציה נשארת חלקה */
 const pitchCache = new Map();
 function pitchImage(w, h, d, g, k, o) {
-  const key = JSON.stringify([w, h, d, o.look, o.view, o.vertical, !!o.tilt, o.inset, o.cam]);
+  const key = JSON.stringify([w, h, d, o.look, o.view, o.vertical, !!o.tilt, o.inset, o.cam, !!o.roomy]);
   let img = pitchCache.get(key);
   if (!img) {
     img = document.createElement("canvas"); img.width = Math.round(w * d); img.height = Math.round(h * d);
@@ -287,7 +287,7 @@ function zonePath(c, g, m) {
   else pts.push(g.at(x1, y1), g.at(x2, y1), g.at(x2, y2), g.at(x1, y2));
   c.beginPath(); pts.forEach(p => c.lineTo(...p)); c.closePath(); return pts;
 }
-function drawMark(c, g, m, k, selected) {
+function drawMark(c, g, m, k, selected, o = {}) {
   const r = g.r, w = Math.max(2, r * .2), color = m.color || (m.kind === "PASS" || m.kind === "ZONE" || m.kind === "PEN" ? k.pass : k.run);
   c.save(); c.globalAlpha = m.alpha ?? 1; c.strokeStyle = c.fillStyle = color;
   if (m.kind === "ZONE") {
@@ -296,6 +296,10 @@ function drawMark(c, g, m, k, selected) {
     for (let x = l - (b - t); x < R; x += r * .8) { c.moveTo(x, b); c.lineTo(x + b - t, t); }
     c.stroke(); c.restore();
     zonePath(c, g, m); c.lineWidth = selected ? r * .22 : r * .12; c.stroke();
+    if ((m.dim || selected) && !o.lite) { /* מידות השטח במטרים, על הקו הקרוב */
+      const t = `${Math.round(Math.abs(m.x2 - m.x1) * L)}×${Math.round(Math.abs(m.y2 - m.y1) * W)} מ׳`, z = Math.max(o.unit || 11, r * .72); c.globalAlpha = m.alpha ?? 1; c.font = `500 ${z}px "Plex Hebrew", sans-serif`; c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
+      const w = c.measureText(t).width + z, X = m.oval ? (l + R) / 2 : Math.min(...pts.filter(p => p[1] > b - 3).map(p => p[0])) + w / 2; c.fillStyle = "#fff"; c.beginPath(); c.roundRect(X - w / 2, b - z * .8, w, z * 1.6, z * .4); c.fill(); c.lineWidth = Math.max(1, z * .09); c.stroke(); c.fillStyle = "#06281B"; c.fillText(t, X, b + z * .36);
+    }
     if (selected) { c.fillStyle = "#fff"; c.strokeStyle = "#0A2E22"; c.lineWidth = 1.5; c.beginPath(); c.arc(...g.at(m.x2, m.y2), 9, 0, 7); c.fill(); c.stroke(); }
     c.restore(); return;
   }
@@ -322,7 +326,7 @@ function drawMark(c, g, m, k, selected) {
     c.stroke();
     if (head) { c.save(); c.setLineDash([]); c.beginPath(); c.moveTo(...b); c.lineTo(b[0] - head * Math.cos(ang - .46), b[1] - head * Math.sin(ang - .46)); c.lineTo(b[0] - head * Math.cos(ang + .46), b[1] - head * Math.sin(ang + .46)); c.closePath(); c.fill(); c.restore(); }
   };
-  c.lineWidth = w; c.setLineDash(m.kind === "PASS" ? [r * .5, r * .5] : []);
+  c.lineWidth = w; c.setLineDash(m.kind === (o.dash === "run" ? "RUN" : "PASS") ? [r * .5, r * .5] : []);
   if (k.grain) { c.save(); c.translate(0, r * .13); c.globalAlpha *= .28; c.strokeStyle = c.fillStyle = "#04240F"; body(); c.restore(); }
   body(); c.setLineDash([]);
   if (selected) {
@@ -374,6 +378,15 @@ const GEAR = {
     for (let x = -1.04; x < 1.3; x += .26) { c.moveTo(x, -.55); c.lineTo(x, .6); } for (let y = -.32; y < .6; y += .23) { c.moveTo(-1.3, y); c.lineTo(1.3, y); } c.stroke();
     c.strokeStyle = "#fff"; c.lineWidth = .1; c.strokeRect(-1.3, -.55, 2.6, 1.15); c.lineWidth = .24; c.strokeStyle = "#E5432D"; c.beginPath(); c.moveTo(-1.3, .6); c.lineTo(1.3, .6); c.stroke();
   },
+  gate(c) { /* שער בגודל אמיתי: 7.32 מטר */
+    c.fillStyle = "rgba(4,36,15,.18)"; c.fillRect(-1.3, -.72, 2.6, .8); c.strokeStyle = "rgba(120,140,130,.8)"; c.lineWidth = .03; c.beginPath();
+    for (let x = -1.17; x < 1.3; x += .13) { c.moveTo(x, -.72); c.lineTo(x, .08); } for (let y = -.59; y < .08; y += .13) { c.moveTo(-1.3, y); c.lineTo(1.3, y); } c.stroke();
+    c.lineCap = "butt"; c.strokeStyle = "#16211C"; c.lineWidth = .13; c.beginPath(); c.moveTo(-1.3, -.72); c.lineTo(-1.3, .1); c.lineTo(1.3, .1); c.lineTo(1.3, -.72); c.stroke(); c.strokeStyle = "#fff"; c.lineWidth = .085; c.stroke();
+  },
+  coach(c) {
+    c.fillStyle = "rgba(4,36,15,.35)"; c.beginPath(); c.arc(.05, .16, 1, 0, 7); c.fill(); c.fillStyle = "#16211C"; c.strokeStyle = "#FFD84A"; c.lineWidth = .1; c.beginPath(); c.arc(0, 0, .95, 0, 7); c.fill(); c.stroke();
+    c.lineWidth = .2; c.beginPath(); c.arc(.06, 0, .42, .8, 5.48); c.stroke();
+  },
   hurdle(c) {
     c.strokeStyle = "rgba(4,36,15,.35)"; c.lineWidth = .2; c.beginPath(); c.moveTo(-.85, .5); c.lineTo(1.05, .5); c.stroke();
     c.strokeStyle = "#FFD21F"; c.lineWidth = .2; c.beginPath(); c.moveTo(-1, .45); c.lineTo(-1, -.45); c.lineTo(1, -.45); c.lineTo(1, .45); c.stroke();
@@ -391,7 +404,7 @@ const GEAR = {
 };
 /* הממשק מחליף את הפונקציה הזאת ומחזיר תמונה טעונה, או null */
 let photoOf = () => null, cutOut = () => null; // cutOut: ציור גזור בלי רקע, false אם אי אפשר, null אם רוצים עיגול
-const TURNS = ["goal", "hurdle", "ladder"], STANDS = ["cone", "pole", "dummy"];
+const TURNS = ["goal", "gate", "hurdle", "ladder"], STANDS = ["cone", "pole", "dummy", "coach"];
 function drawMarker(c, g, m, board, k, o) {
   if (o.lite && m.kind === "text") return;
   const { x, y, r, ground } = g.spot(m); o.at = { x, y };
@@ -403,7 +416,7 @@ function drawMarker(c, g, m, board, k, o) {
   }
   if (GEAR[m.kind]) {
     c.rotate((m.rot || 0) * Math.PI / 180); if (g.tilt && !STANDS.includes(m.kind)) c.scale(1, .7);
-    c.scale(r * .82, r * .82); c.lineCap = "round"; GEAR[m.kind](c);
+    const z = m.kind === "gate" && g.s ? g.s * g.q(m.x, m.y) * 7.32 / 2.6 * (m.size || 1) : r * .82; c.scale(z, z); c.lineCap = "round"; GEAR[m.kind](c);
   } else if (m.kind === "text") {
     c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `600 ${Math.max(13, r * 1.25)}px "Plex Hebrew", sans-serif`;
     c.strokeStyle = k.halo; c.lineWidth = Math.max(3, r * .3); c.fillStyle = k.name || "#fff"; c.strokeText(m.name || "טקסט", 0, 0); c.fillText(m.name || "טקסט", 0, 0);
@@ -421,7 +434,7 @@ function drawMarker(c, g, m, board, k, o) {
   } else {
     const face = o.lite ? null : photoOf(m);
     if (face) { drawPhoto(c, g, m, board, k, o, face, r, ground - y); c.restore(); return; }
-    const team = board[m.kind], color = m.gk ? (m.kind === "home" ? "#FFD21F" : "#7B5CFA") : team.color, plain = m.gk || !team.kit || team.kit === "plain";
+    const team = m.bib ? { color: m.bib } : board[m.kind], color = m.bib || (m.gk ? (m.kind === "home" ? "#FFD21F" : "#7B5CFA") : team.color), plain = m.gk || !team.kit || team.kit === "plain";
     if (g.tilt) { c.fillStyle = "rgba(4,36,15,.42)"; c.beginPath(); c.ellipse(r * .12, ground - y + r * .1, r * .85, r * .3, 0, 0, 7); c.fill(); }
     const shape = q => { c.beginPath(); if (o.token === "shirt") { SHIRT.forEach(p => c.lineTo(p[0] * q, p[1] * q)); c.quadraticCurveTo(0, -q * .5, -.42 * q, -.92 * q); c.closePath(); } else c.arc(0, 0, q, 0, 7); };
     if (o.token === "shirt") {
@@ -446,7 +459,7 @@ function drawMarker(c, g, m, board, k, o) {
 }
 /* שם, ומתחתיו התפקיד בנייח */
 /* צבע המסגרת של תווית השם: הצבע הכהה מבין שני צבעי הקבוצה */
-const board_ = (o, m) => { const t = o.teams?.[m.kind]; return !t ? "#0A2A1F" : inkOn(t.color) === "#FFFFFF" ? t.color : t.second && inkOn(t.second) === "#FFFFFF" ? t.second : "#0A2A1F"; };
+const board_ = (o, m) => { if (m.bib) return m.bib; const t = o.teams?.[m.kind]; return !t ? "#0A2A1F" : inkOn(t.color) === "#FFFFFF" ? t.color : t.second && inkOn(t.second) === "#FFFFFF" ? t.second : "#0A2A1F"; };
 function drawLabel(c, m, k, o, r, y) {
   if (!o.names || o.lite) return;
   const shown = m.nick || m.name;
@@ -468,7 +481,7 @@ function drawLabel(c, m, k, o, r, y) {
 }
 /* אסימון עם תמונה: טבעת בצבעי הקבוצה ותג מספר */
 function drawPhoto(c, g, m, board, k, o, img, r, drop) {
-  const color = m.gk ? (m.kind === "home" ? "#FFD21F" : "#7B5CFA") : board[m.kind].color, R = r * 1.24, disc = (x, y, q) => { c.beginPath(); c.arc(x, y, q, 0, 7); };
+  const color = m.bib || (m.gk ? (m.kind === "home" ? "#FFD21F" : "#7B5CFA") : board[m.kind].color), R = r * 1.24, disc = (x, y, q) => { c.beginPath(); c.arc(x, y, q, 0, 7); };
   const cut = cutOut(img), Z = R * .86 * 1.36;
   c.imageSmoothingQuality = "high"; c.fillStyle = "rgba(4,36,15,.42)"; c.beginPath();
   if (cut) {
@@ -478,7 +491,7 @@ function drawPhoto(c, g, m, board, k, o, img, r, drop) {
     c.fill();
     if (cut === null) {
       c.fillStyle = "#fff"; disc(0, 0, R * 1.04); c.fill();
-      c.save(); disc(0, 0, R * .98); c.clip(); kitFill(c, R, m.gk ? {} : board[m.kind], color); c.restore();
+      c.save(); disc(0, 0, R * .98); c.clip(); kitFill(c, R, m.gk || m.bib ? {} : board[m.kind], color); c.restore();
     }
     const q = cut === null ? R * .86 : R; c.save(); disc(0, 0, q); c.fillStyle = "#DCE8E1"; c.fill(); c.clip(); c.drawImage(img, -Z * q / R / .86, -Z * q / R / .86 * .86, 2 * Z * q / R / .86, 2 * Z * q / R / .86); c.restore();
   }
@@ -489,18 +502,19 @@ function drawPhoto(c, g, m, board, k, o, img, r, drop) {
   drawLabel(c, m, k, o, r, r * 2.45);
 }
 function drawTile(c, size, kind, board, token) {
-  const r = size * (kind === "ladder" ? .24 : kind === "goal" ? .34 : isPlayer({ kind }) ? .36 : kind === "ball" ? .62 : .4), m = { id: "tile", kind, x: 0, y: 0, number: "", name: "א", gk: false };
+  const r = size * (kind === "ladder" ? .24 : kind === "goal" || kind === "gate" ? .34 : isPlayer({ kind }) ? .36 : kind === "ball" ? .62 : .4), m = { id: "tile", kind, x: 0, y: 0, number: "", name: "א", gk: false };
   drawMarker(c, { tilt: false, spot: () => ({ x: size / 2, y: size / 2 + (kind === "pole" ? size * .05 : 0), r, ground: size / 2 }) }, m, board, LOOKS.grass, { token });
 }
 
 /* תמונה לייצוא: כותרת למעלה, הסבר השלב למטה */
 function drawPoster(c, w, h, board, scene, o) {
   const u = Math.min(w, h) / 100, k = LOOKS[o.look], notes = wrap(c, scene.note, w - 12 * u, `600 ${4.3 * u}px "Plex Hebrew", sans-serif`);
-  drawBoard(c, w, h, board, scene, { ...o, inset: { t: 13 * u, r: 2 * u, l: 2 * u, b: 15 * u } });
+  drawBoard(c, w, h, board, scene, { ...o, inset: { t: (o.sub ? 17 : 13) * u, r: 2 * u, l: 2 * u, b: 15 * u } });
   if (o.crest) { const z = 9 * u, q = Math.min(z / o.crest.naturalWidth, z / o.crest.naturalHeight); c.drawImage(o.crest, 4 * u, 2.500 * u, o.crest.naturalWidth * q, o.crest.naturalHeight * q); }
   c.save(); c.direction = "rtl"; c.textAlign = "right"; c.fillStyle = k.text;
   const size = Math.min(7 * u, 7 * u * (w - (o.crest ? 24 : 10) * u) / measure(c, board.title, `500 ${7 * u}px "Plex Hebrew"`));
   c.font = `500 ${size}px "Plex Hebrew", sans-serif`; c.fillText(board.title, w - 5 * u, 10 * u);
+  if (o.sub) { c.font = `400 ${3.6 * u}px "Plex Hebrew", sans-serif`; c.fillText(o.sub, w - 5 * u, 15 * u); }
   if (scene.note) {
     const bh = notes.length * 5.6 * u + 4 * u;
     c.fillStyle = "#fff"; c.beginPath(); c.roundRect(3 * u, h - bh - 2.5 * u, w - 6 * u, bh, 2.5 * u); c.fill();

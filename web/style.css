@@ -130,7 +130,7 @@ li button{min-width:42px;height:38px;padding:0 14px;border-radius:19px;backgroun
 #crestbox{display:grid;place-items:center;background:var(--wash);color:var(--soft)}#crestbox img{width:72px;height:72px;object-fit:contain}
 
 /* ---- תמונה והרכב: בלי ציר זמן ---- */
-body:not([data-mode=anim]) :is(.track,.only-anim,.note .sq){display:none!important}[data-mode=lineup] :is(.note,#steps){display:none!important}
+body:not([data-mode=anim],[data-mode=train]) :is(.track,.only-anim,.note .sq){display:none!important}[data-mode=lineup] :is(.note,#steps){display:none!important}
 #bench{display:none}[data-mode=lineup] #bench{grid-area:steps;display:flex;align-items:center;gap:10px;background:var(--glass);color:#fff;padding:10px 14px 4px;border-radius:24px 24px 0 0}
 .info,.subs button{display:grid;justify-items:center;align-content:center;gap:3px;font-size:13px;line-height:1.15;height:68px;flex:none}.info{border:1px solid rgba(255,255,255,.24);border-radius:16px;width:86px;height:62px}
 .subs{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}.subs button{width:66px;color:var(--mist)}.subs button>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}.subs .add svg{height:42px}
@@ -283,3 +283,11 @@ dialog .forms svg{background:#22603F}
 @media (min-width:860px){#login{max-width:900px;gap:16px}#login .bar{display:flex;gap:0;padding:6px;border:1px solid rgba(255,255,255,.2);border-radius:40px;background:rgba(4,24,17,.6);backdrop-filter:blur(14px)}#login label{flex:1;border:0;background:none;border-radius:32px;padding:10px 26px 8px}#login .go{flex:0 0 168px;height:auto;min-height:64px;border-radius:34px}}
 @media (orientation:landscape) and (max-height:480px){.badge{display:none}.portal h1{width:min(60vw,100vh)}.portal .club{margin:4px 0 14px}#login small{display:none}}
 .squad li{flex-wrap:wrap}.squad [data-name]{flex:1 1 110px}.squad [data-nick]{flex:0 1 84px;font-size:14px}
+/* אימונים */
+@media (max-width:759px),(orientation:portrait){#ctx .gear{grid-template-columns:repeat(8,1fr);gap:0}#ctx .gear .tile{min-width:0;width:auto}#ctx .gear .tile span{font-size:12px;white-space:nowrap}}
+@media (min-width:760px) and (orientation:landscape){.home .pick b{font-size:clamp(28px,5.1vh,60px)}.home .pick{padding:clamp(2px,.6vh,9px) 0}}
+@media (max-width:480px){.home .pick b{font-size:31px}.home .pick{padding:4px 0}}
+[data-mode=train] #pace,[data-mode=train] #secs,[data-mode=train] #play:disabled{display:none!important}
+[data-mode=train] #strip em{display:block;font-style:normal;font-size:13px;line-height:18px;height:18px;margin-top:4px;color:var(--mist);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}[data-mode=train] #strip .on em{color:#fff}
+.sides{display:flex;gap:4px}.roster li{gap:10px}.roster .sides button{width:44px;height:44px;min-width:0;padding:0!important;background:none!important;display:grid;place-items:center}.sides button::before{content:"";width:22px;height:22px;border-radius:50%;background:var(--c);opacity:.42;border:2px solid rgba(255,255,255,.35);transition:.15s}.sides .on::before{opacity:1;width:32px;height:32px;border:3px solid #fff}
+.bank small{display:block;color:var(--soft);font-size:13px}.bank button[hidden]{display:none}.lab{display:block;font-size:14px;color:var(--soft);margin:2px 0 14px}
