@@ -303,3 +303,6 @@ dialog .forms svg{background:#22603F}
 #sheet .fits li{display:flex;align-items:center;gap:8px;padding:0}#sheet .fits .who{flex:1;display:flex;align-items:center;gap:12px;height:auto;min-height:58px;text-align:start;background:none;padding:0;min-width:0;color:inherit}.fits .who>span:not(.ava){flex:1}.fits .who i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1.5px solid rgba(255,255,255,.35)}.fits li:not(.out) i{background:#2FBF71;border-color:#2FBF71;color:#06281B}.fits i svg{width:18px;height:18px}
 .fits .out .who{opacity:.75}.fits .out .ava{filter:grayscale(1)}#sheet .fits .why{font-size:13px;color:#FFB4A8;white-space:nowrap}.fitsum b{font-weight:600;color:#fff}.outs .ava{filter:grayscale(1);opacity:.7}.outs small,.warn{display:block;color:#FFB4A8;font-size:13px}
 dialog .roles button.on{background:#fff;color:#0A2A1F}
+/* יותר צבעים: בטלפון שתי שורות, ובסרגל של חץ מסומן גוללים לצד */
+#ctx:not(.panel) .inks{overflow-x:auto;scrollbar-width:none;justify-content:flex-start;max-width:min(448px,calc(100vw - 144px))}#ctx:not(.panel) .inks button{flex:none}
+@media (max-width:759px){#ctx.panel .inks{display:grid;grid-template-columns:repeat(6,1fr);justify-items:center;gap:0}#ctx.panel .inks button{height:38px}}

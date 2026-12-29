@@ -142,7 +142,7 @@ new ResizeObserver(paint).observe($("stage")); addEventListener("resize", paint)
 const TOOLS = [["move", "הזזה"], ["add", "הוספה", "plus"], ["draw", "ציור"], ["erase", "מחיקה"], ["team", "קבוצות"]];
 const ROLES = { att: ["מרים", "בועט", "עמוד קרוב", "מרכז", "עמוד רחוק", "חוסם", "קצר", "הטעיה", "כדור שני", "ריבאונד", "חיפוי"], def: ["עמוד קרוב", "עמוד רחוק", "אזור 1", "אזור 2", "אזור 3", "אזור 4", "חומה", "שומר", "שובר ריצה", "לקצר", "יוצא לכדור", "כדור שני", "מתפרצת"] };
 const ADD = [["home"], ["away"], ["wall", "חומה"], ["ball", "כדור"], ["cone", "קונוס"], ["disc", "צלחת"], ["pole", "מוט"], ["dummy", "בובה"], ["goal", "שער קטן"], ["gate", "שער גדול"], ["coach", "מאמן"], ["hurdle", "משוכה"], ["ladder", "סולם"], ["ring", "חישוק"], ["text", "טקסט"]];
-const INKS = ["", "#FFFFFF", "#FFE27A", "#F0674C", "#2F7BFF", "#06281B"];
+const INKS = { "": "אוטומטי", "#FFFFFF": "לבן", "#FFE27A": "צהוב", "#FF9F1C": "כתום", "#F0674C": "אדום", "#EC4899": "ורוד", "#8B5CF6": "סגול", "#2F7BFF": "כחול", "#38C6F4": "תכלת", "#0B2A6B": "כחול כהה", "#2FD07A": "ירוק", "#06281B": "שחור" };
 const DRAW = [["RUN", "תנועה"], ["PASS", "מסירה"], ["DRIBBLE", "כדרור", "dribble"], ["PEN", "חופשי", "pen"], ["LINE", "קו", "line"], ["ZONE", "אזור", "zone"], ["OVAL", "עיגול", "oval"]];
 function render() {
   if (wire(board)) last = JSON.stringify(board);
@@ -212,7 +212,7 @@ addEventListener("resize", () => { sideKey = ""; if (!lobbyOpen()) renderSide();
 function renderCtx() {
   const m = marker(selected), k = mark(selected);
   const b = (act, i, t, cls = "", key = "") => `<button data-act="${act}" data-k="${key}" class="${cls}">${i && icon(i)}${esc(t)}</button>`;
-  const inks = on => `<div class="inks">${INKS.map(c => `<button data-act="ink" data-k="${c}" class="${c === on ? "on" : ""} ${c ? "" : "auto"}" style="--c:${c || "none"}" aria-label="${c ? "צבע " + c : "צבע אוטומטי"}"></button>`).join("")}</div>`;
+  const inks = on => `<div class="inks">${Object.entries(INKS).map(([c, t]) => `<button data-act="ink" data-k="${c}" class="${c === on ? "on" : ""} ${c ? "" : "auto"}" style="--c:${c || "none"}" aria-label="צבע ${t}" title="${t}"></button>`).join("")}</div>`;
   const tile = (act, key, on, pic, t) => `<button class="tile ${on ? "on" : ""}" data-act="${act}" data-k="${key}">${pic}<span>${esc(t)}</span></button>`;
   let h = "", panel = false;
   if (tool === "add") { panel = true; h = `<div class="tiles gear">${ADD.map(([k, t]) => tile("add", k, add === k, k === "text" ? icon("text") : k === "wall" ? icon("wall") : `<canvas data-gear="${k}"></canvas>`, t || board[k].name)).join("")}</div>`; }
