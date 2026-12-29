@@ -82,7 +82,7 @@ const signed = new WeakMap();
 const signature = b => { const s = JSON.stringify(b), was = signed.get(b); if (was?.[0] === s) return was[1]; const { updated, ro, ...rest } = readBoard(JSON.parse(s)), sig = digest(rest); signed.set(b, [s, sig]); return sig; };
 const VIEW = ["look", "token", "face", "names", "photos", "ghost", "speed", "plate", "mine", "dash"];
 const photosOn = () => prefs.cloudPhotos !== false;
-const profile = () => ({ squad: squad.map(p => ({ id: p.id, number: p.number, name: p.name, gk: !!p.gk, ...(p.nick ? { nick: p.nick } : {}), ...(p.out ? { out: p.out } : {}), ...(p.out && p.back ? { back: p.back } : {}), ...(photosOn() && p.photo ? { photo: p.photo } : {}) })), cloudPhotos: photosOn(), view: Object.fromEntries(VIEW.map(k => [k, prefs[k]])), club: prefs.club, team: prefs.team, crest: store.get("v3_crest") });
+const profile = () => ({ squad: teamOn() ? [] : squad.map(p => ({ id: p.id, number: p.number, name: p.name, gk: !!p.gk, ...(p.nick ? { nick: p.nick } : {}), ...(p.out ? { out: p.out } : {}), ...(p.out && p.back ? { back: p.back } : {}), ...(photosOn() && p.photo ? { photo: p.photo } : {}) })), cloudPhotos: photosOn(), view: Object.fromEntries(VIEW.map(k => [k, prefs[k]])), club: prefs.club, team: prefs.team, crest: store.get("v3_crest") });
 const enc = encodeURIComponent, mine = () => `owner=eq.${cloud.session.user.id}`;
 const working = () => (sheetFn === timesSheet && $("sheet").open) || drag || pinch || playing || exporting || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "");
 const back1 = { Prefer: "return=representation" };
@@ -99,7 +99,8 @@ async function sync(force) {
     setState("sync");
     try {
       let again = true; for (let i = 0; again && i < 4; i++) again = await syncBoards();
-      await syncProfile(); await syncPhotos(); await syncShared(); setState("ok"); cloud.wait = 0;
+      for (let i = 0, more = true; more && i < 4; i++) more = await syncTeam();
+      await syncProfile(); await syncPhotos(); await syncTeamPhotos(); await syncShared(); setState("ok"); cloud.wait = 0;
     } catch (e) {
       if (!(e instanceof CloudError)) console.error(e);
       setState(e.kind === "offline" || e.kind === "signed_out" ? e.kind : "error");
@@ -187,7 +188,7 @@ async function syncProfile() {
       }
       const here = new Set(squad.map(p => p.id)); for (const id of was.keys()) if (!here.has(id)) { const i = next.findIndex(q => q.id === id); if (i >= 0) next.splice(i, 1); }
     }
-    squad = next; sortSquad(); if (typeof d.club === "string") prefs.club = d.club || prefs.club; prefs.team = String(d.team || (dirty ? prefs.team : ""));
+    if (!teamOn()) { squad = next; sortSquad(); } if (typeof d.club === "string") prefs.club = d.club || prefs.club; prefs.team = String(d.team || (dirty ? prefs.team : ""));
     if (/^data:image\/png;base64,/.test(d.crest || "")) { store.set("v3_crest", d.crest); loadCrest(); } else if (!dirty) { store.set("v3_crest", null); crest = null; }
     meta.user = { rev: row.updated_at, sig: digest({ ...profile(), ...(dirty ? { stale: 1 } : {}) }), squad: profile().squad }; store.set("v3_sync", meta); flush(); refreshUi();
     if (dirty) return syncProfile(); return;
@@ -202,7 +203,7 @@ async function syncProfile() {
 async function syncPhotos() {
   const there = await list(`/rest/v1/photos?${mine()}&select=id,created_at`, "id"), have = new Set(there.map(p => p.id));
   if (!photosOn()) { if (there.length) await call(`/rest/v1/photos?${mine()}`, { method: "DELETE" }); return; }
-  const used = new Set([...squad, ...boards.flatMap(b => b.steps.flatMap(s => s.markers))].map(p => p.photo).filter(Boolean));
+  const used = new Set([...(teamOn() ? [] : squad), ...boards.flatMap(b => b.steps.flatMap(s => s.markers))].map(p => p.photo).filter(Boolean));
   const up = [...used].filter(id => photos[id] && !have.has(id)), down = [...used].filter(id => !photos[id] && have.has(id));
   for (const id of up) try { await call("/rest/v1/photos", { method: "POST", body: { id, data: photos[id] } }); } catch (e) { if (e.status !== 409 && e.status !== 400) throw e; }
   for (let i = 0; i < down.length; i += 10) for (const p of await call(`/rest/v1/photos?${mine()}&id=in.(${down.slice(i, i + 10).map(x => enc(`"${x}"`)).join()})&select=id,data`)) if (/^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(p.data)) photos[p.id] = p.data;
@@ -241,7 +242,7 @@ const accountSheet = () => {
   if (!cloud.session || cloud.state === "signed_out") return ["התחברות", `${crest ? `<img class="logo" src="${crest.src}" alt="">` : ""}<p>הלוחות והסגל שלך נשמרים במשתמש ומחכים לך בכל מכשיר.</p><form data-act="signIn"><div class="f"><label>אימייל<input type="email" id="a-email" autocomplete="username" dir="ltr" required value="${esc(cloud.session?.user.email || "")}"></label></div><div class="f"><label>סיסמה<input type="password" id="a-pass" autocomplete="current-password" dir="ltr" required></label></div><label class="eye"><input type="checkbox" id="a-show" onchange="document.getElementById('a-pass').type=this.checked?'text':'password'">הצגת הסיסמה</label><p id="a-msg" role="alert"></p><button class="go">התחברות</button></form><p style="margin-top:14px">אין לך משתמש? מנהל הצוות פותח אותו.</p>`];
   return ["המשתמש שלי", `<div class="me"><i>${icon("user")}</i><span><b dir="ltr">${esc(cloud.session.user.email)}</b><small data-cloud>${esc(cloudLine())}</small></span></div>
     ${rows([["syncNow", "סנכרון עכשיו", "לוחות, סגל, תמונות והגדרות", "turn"], ["passForm", "שינוי סיסמה", "", "edit"], ["signOut", "התנתקות", "העבודה נשארת במכשיר ומחכה לכניסה הבאה", "next"], ["signOutWipe", "התנתקות ומחיקה מהמכשיר", "למכשיר משותף. העותק בענן נשאר", "erase"]])}
-    <h3>תמונות השחקנים בענן</h3><div class="seg"><button data-act="photoCloud" data-k="1" class="${photosOn() ? "on" : ""}">שמורות בענן</button><button data-act="photoCloud" data-k="" class="${photosOn() ? "" : "on"}">רק במכשיר</button></div><p style="margin-top:12px">רק המשתמש שלך רואה אותן, גם כשלוח משותף. מעבר ל"רק במכשיר" מוחק אותן מהענן.</p>`];
+    <h3>תמונות השחקנים בענן</h3><div class="seg"><button data-act="photoCloud" data-k="1" class="${photosOn() ? "on" : ""}">שמורות בענן</button><button data-act="photoCloud" data-k="" class="${photosOn() ? "" : "on"}">רק במכשיר</button></div><p style="margin-top:12px">${teamOn() ? "תמונות הסגל משותפות לכל הצוות. ב\"רק במכשיר\" תמונות חדשות מהמכשיר הזה לא עולות." : "רק המשתמש שלך רואה אותן, גם כשלוח משותף. מעבר ל\"רק במכשיר\" מוחק אותן מהענן."}</p>`];
 };
 const inviteSheet = () => { const out = cloud.sharesOut.filter(s => s.board_id === board.id); return ["שיתוף עם חבר צוות", `<p>מי שמקבל רואה את "${esc(board.title)}" ואת העדכונים שלך, ויכול לשמור עותק משלו. רק לך מותר לערוך.</p>
   <form data-act="invite"><div class="f"><label>האימייל של המשתמש<input type="email" id="i-email" dir="ltr" required list="i-known"></label></div><datalist id="i-known">${[...new Set(cloud.sharesOut.map(s => s.with_email))].map(e => `<option value="${esc(e)}">`).join("")}</datalist><p id="a-msg" role="alert"></p><button class="go">שיתוף</button></form>
@@ -257,7 +258,7 @@ function startCloud() {
       try { await signIn($("a-email").value.trim(), $("a-pass").value); location.reload(); }
       catch (e) { say(e.status === 400 || e.status === 401 ? "האימייל או הסיסמה לא נכונים" : problem(e)); }
     }),
-    async photoCloud(k) { prefs.cloudPhotos = !!k; flush(); await sync(true); if ($("sheet").open) refreshSheet(); toast(cloud.state !== "ok" ? cloudLine() : k ? "התמונות שמורות בענן" : "התמונות נמחקו מהענן ונשארו במכשיר"); },
+    async photoCloud(k) { prefs.cloudPhotos = !!k; flush(); await sync(true); if ($("sheet").open) refreshSheet(); toast(cloud.state !== "ok" ? cloudLine() : k ? "התמונות שמורות בענן" : teamOn() ? "תמונות חדשות יישארו במכשיר" : "התמונות נמחקו מהענן ונשארו במכשיר"); },
     async syncNow() { await sync(true); if ($("sheet").open) refreshSheet(); toast(cloud.state === "ok" ? "הכול מסונכרן" : cloudLine()); },
     savePass: () => during(async () => { try { await call("/auth/v1/user", { method: "PUT", body: { password: $("p-new").value } }); closeSheet(); toast("הסיסמה הוחלפה"); } catch (e) { say(e.status === 422 || e.status === 400 ? "הסיסמה לא התקבלה. נסו סיסמה ארוכה יותר ושונה מהקודמת" : problem(e)); } }),
     async signOut() { flush(); await signOut(false); },

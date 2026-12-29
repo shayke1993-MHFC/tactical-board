@@ -38,7 +38,9 @@ function dropBackdrop(x, P, N) {
   let n = 0; while (todo.length) { const k = todo.pop(), i = k % N, j = (k - i) / N; n++; add(i + 1, j); add(i - 1, j); add(i, j + 1); add(i, j - 1); }
   if (n < N * N * .1 || n > N * N * .85) return false;
   /* קצה רך, ופיקסל אחד פנימה כדי שלא יישאר שובל מהרקע */
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let sum = 0, c = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const q = i + a, w = j + b; if (q >= 0 && w >= 0 && q < N && w < N) { c++; sum += 1 - out[w * N + q]; } } d[at(i, j) + 3] *= clamp((sum / c - .5) / .42, 0, 1); }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let sum = 0, c = 0; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const q = i + a, w = j + b; if (q >= 0 && w >= 0 && q < N && w < N) { c++; sum += 1 - out[w * N + q]; } } const p = at(i, j), v = clamp((sum / c - .7) / .27, 0, 1); d[p + 3] *= v;
+    /* בקצה הצבע עדיין מעורבב ברקע הבהיר, אז מחסירים אותו. בלי זה נשאר קו לבן סביב הראש */
+    if (sum < c && v) for (let q = 0; q < 3; q++) d[p + q] = clamp((d[p + q] - bg[q] * (1 - (.55 + .45 * v))) / (.55 + .45 * v), 0, 255); }
   x.putImageData(im, P, P); return true;
 }
 /* גוזרים סביב הדמות: צללית לבנה דקה כמו מדבקה. ברקע מורכב נשארת התמונה עצמה */
@@ -54,7 +56,7 @@ function sticker(img) {
     for (let i = 0; i < 20; i++) z.drawImage(mask, Math.cos(i * Math.PI / 10) * 2.6, Math.sin(i * Math.PI / 10) * 2.6);
     z.drawImage(a, 0, 0);
     /* גרסה לשער: בלי קו, ונעלמת בעדינות למטה */
-    y.globalCompositeOperation = "source-over"; y.clearRect(0, 0, 300, 300); y.drawImage(a, 0, 0); y.globalCompositeOperation = "destination-out"; const f = y.createLinearGradient(0, N * .72, 0, N + P); f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, "#000"); y.fillStyle = f; y.fillRect(0, 0, 300, 300); out.soft = mask;
+    y.globalCompositeOperation = "source-over"; y.clearRect(0, 0, 300, 300); y.drawImage(a, 0, 0); y.globalCompositeOperation = "destination-out"; const f = y.createLinearGradient(0, N * .72, 0, N + P); f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, "#000"); y.fillStyle = f; y.fillRect(0, 0, 300, 300); out.soft = mask; out.whole = a;
   } else { /* רקע מורכב: התמונה עצמה, מלבן עם פינות רכות */
     z.beginPath(); z.roundRect(P + 14, P, N - 28, N, 26); z.save(); z.clip(); z.drawImage(img, P, P, N, N); z.restore(); z.strokeStyle = "#fff"; z.lineWidth = 5; z.stroke();
   }
@@ -644,7 +646,7 @@ function runGate(run) {
 const busts = new WeakMap();
 function bust(img) {
   if (busts.has(img)) return busts.get(img);
-  const N = 276, c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }), soft = sticker(img).soft; c.width = c.height = N;
+  const N = 276, c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }), soft = sticker(img).whole; c.width = c.height = N;
   if (soft) x.drawImage(soft, 0, 0);
   else { /* רקע מורכב: משאירים רק את אזור הפנים, עם קצה רך */ x.drawImage(img, 0, 0, N, N); x.globalCompositeOperation = "destination-in"; x.setTransform(N * .36, 0, 0, N * .5, N / 2, N * .5); const g = x.createRadialGradient(0, 0, .78, 0, 0, 1); g.addColorStop(0, "#000"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(-2, -2, 4, 4); x.setTransform(1, 0, 0, 1, 0, 0); }
   x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(6,40,28,.1)"; x.fillRect(0, 0, N, N);
@@ -731,7 +733,7 @@ const teamSheet = k => {
   <h3>דוגמה</h3><div class="kits">${KITS.map(([id, n]) => `<button data-act="kit" data-k="${id}" class="${(t.kit || "plain") === id ? "on" : ""}"><canvas></canvas>${n}</button>`).join("")}</div>
   ${(t.kit || "plain") === "plain" ? "" : `<h3>צבע שני</h3><div class="colors">${COLORS.map(c => `<button data-act="color2" data-k="${c}" class="${c === t.second ? "on" : ""}" style="background:${c}" aria-label="צבע שני ${c}"></button>`).join("")}</div>`}
   <h3>שם הקבוצה</h3><input type="text" id="f-team" maxlength="20" value="${esc(t.name)}" aria-label="שם הקבוצה">
-  ${k === "home" ? `<h3>סגל${squad.length ? ` (${squad.length})` : ""}</h3>${squad.length ? `<p>לחיצה על העיגול מחליפה תמונה. את המספר, השם והכינוי עורכים כאן, וזה מתעדכן בכל הלוחות. הכינוי הוא מה שכתוב על המגרש.</p><div class="hist"><button data-act="fitList">מי זמין, ${fit()} מתוך ${squad.length}</button></div><h3>סגנון התמונה על המגרש</h3>${facePics()}<ul class="squad" style="margin-top:14px">${squad.map(p => `<li><button class="ava" data-act="photoSquad" data-k="${esc(p.id)}" aria-label="תמונה של ${esc(p.name)}"><canvas data-ava="${esc(p.id)}"></canvas></button><input type="text" inputmode="numeric" maxlength="2" placeholder="מס׳" data-num="${esc(p.id)}" value="${esc(p.number)}" aria-label="מספר של ${esc(p.name)}"><input type="text" maxlength="26" data-name="${esc(p.id)}" value="${esc(p.name)}" aria-label="שם השחקן"><input type="text" maxlength="14" placeholder="כינוי" data-nick="${esc(p.id)}" value="${esc(p.nick || "")}" aria-label="כינוי על המגרש של ${esc(p.name)}">${onPitch(p) ? "<small>במגרש</small>" : outHere(p) ? `<button data-act="mate" data-k="${esc(p.id)}">${esc(p.out)}</button>` : `<button data-act="squadIn" data-k="${esc(p.id)}">הכנסה</button>`}<button class="bare" data-act="squadDel" data-k="${esc(p.id)}" aria-label="הסרת ${esc(p.name)} מהסגל">${icon("x")}</button></li>`).join("")}</ul>
+  ${k === "home" ? `<h3>סגל${squad.length ? ` (${squad.length})` : ""}</h3>${squad.length ? `<p>לחיצה על העיגול מחליפה תמונה. את המספר, השם והכינוי עורכים כאן, וזה מתעדכן בכל הלוחות. הכינוי הוא מה שכתוב על המגרש.</p><div class="hist"><button data-act="fitList">מי זמין, ${fit()} מתוך ${squad.length}</button><button data-act="squadImport">טעינת קובץ סגל או תמונות</button></div><h3>סגנון התמונה על המגרש</h3>${facePics()}<ul class="squad" style="margin-top:14px">${squad.map(p => `<li><button class="ava" data-act="photoSquad" data-k="${esc(p.id)}" aria-label="תמונה של ${esc(p.name)}"><canvas data-ava="${esc(p.id)}"></canvas></button><input type="text" inputmode="numeric" maxlength="2" placeholder="מס׳" data-num="${esc(p.id)}" value="${esc(p.number)}" aria-label="מספר של ${esc(p.name)}"><input type="text" maxlength="26" data-name="${esc(p.id)}" value="${esc(p.name)}" aria-label="שם השחקן"><input type="text" maxlength="14" placeholder="כינוי" data-nick="${esc(p.id)}" value="${esc(p.nick || "")}" aria-label="כינוי על המגרש של ${esc(p.name)}">${onPitch(p) ? "<small>במגרש</small>" : outHere(p) ? `<button data-act="mate" data-k="${esc(p.id)}">${esc(p.out)}</button>` : `<button data-act="squadIn" data-k="${esc(p.id)}">הכנסה</button>`}<button class="bare" data-act="squadDel" data-k="${esc(p.id)}" aria-label="הסרת ${esc(p.name)} מהסגל">${icon("x")}</button></li>`).join("")}</ul>
     <button class="go" data-act="squadAll">שיבוץ על המגרש לפי מספרים</button>` : ""}
   <button class="go alt" data-act="photoMany">הוספת שחקנים מתמונות</button><p style="margin-top:8px">בוחרים כמה תמונות יחד. שם הקובץ הוא שם השחקן, ואפשר להוסיף לו מספר: 10 ישראל ישראלי.jpg</p>
   <div class="hist"><button data-act="squadImport">טעינת קובץ סגל</button>${squad.length ? `<button data-act="squadExport">שמירת הסגל לקובץ</button>` : ""}</div>
@@ -1007,7 +1009,7 @@ const acts = {
     let n = 0; for (const p of squad.filter(p => p.number && !outHere(p))) for (const m of cur().markers.filter(m => m.kind === "home" && m.number === p.number && inSquad(m) !== p)) { n++; eachMarker(m.id, q => enter(q, p)); }
     commit(); refreshSheet(); toast(n ? `${n} שחקנים שובצו` : "אין על המגרש מספרים שמתאימים לסגל");
   },
-  squadDel(k) { squad = squad.filter(p => p.id !== k); save(); refreshSheet(); },
+  squadDel(k) { sacked = squad.find(p => p.id === k); squad = squad.filter(p => p.id !== k); save(); refreshSheet(); toast(`${sacked.name} הוסר מהסגל${teamOn() ? " של כל הצוות" : ""}`, "squadBack"); },
   squadIn(k) {
     const p = squad.find(p => p.id === k), same = p.number && !isTrain(board) && cur().markers.find(m => m.kind === "home" && m.number === p.number);
     if (same) eachMarker(same.id, m => enter(m, p));

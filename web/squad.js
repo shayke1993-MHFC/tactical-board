@@ -11,17 +11,20 @@ const fit = () => squad.filter(p => !isOut(p)).length;
 const byFit = list => [list.filter(p => !outHere(p)), list.filter(outHere)];
 const outList = list => list.length ? `<h3>לא זמינים</h3><ul class="outs">${list.map(p => `<li>${avatar(p)}<span>${esc(p.name)}<small>${esc(outText(p))}</small></span><button data-act="fitAgain" data-k="${esc(p.id)}">חזר</button></li>`).join("")}</ul>` : "";
 function setOut(p, why, back) { if (why) p.out = why; else { delete p.out; delete p.back; } if (back !== undefined) { if (back) p.back = back; else delete p.back; } save(); }
-/* פנים גדולות בכרטיס: מותאם לרוחב הראש, והתמונה תמיד מגיעה עד תחתית הכרטיס */
-function drawBust(x, w, h, img) { const b = bust(img), k = Math.max(w * .6 / b.head, h * .88 / Math.max(120, b.end - b.top)); x.drawImage(b.c, w / 2 - b.cx * k, h * .12 - b.top * k, 276 * k, 276 * k); }
+/* פנים גדולות בכרטיס. גודל הראש דומה אצל כולם, ותמונה שנחתכה צמוד לפנים יורדת עד תחתית הכרטיס במקום לגדול */
+function drawBust(x, w, h, img) {
+  const b = bust(img), tall = Math.max(60, b.end - b.top), k = clamp(h * .86 / tall, w * .58 / b.head, Math.max(w * .58 / b.head, Math.min(w * .7 / b.head, h * .86 / tall))), y = Math.max(h * .12 - b.top * k, h + 1 - b.end * k);
+  x.drawImage(b.c, w / 2 - b.cx * k, y, 276 * k, 276 * k);
+}
 const mateSheet = id => {
   const p = squad.find(p => p.id === id); if (!p) return ["שחקן", ""]; const out = isOut(p);
   return [p.name, `<div class="mateface ${out ? "out" : ""}"><canvas id="mface"></canvas><div>${p.number ? `<b dir="ltr">${esc(p.number)}</b>` : ""}<span>${out ? esc(outText(p)) : "זמין"}</span></div></div>
   <div class="seg"><button data-act="fitSet" data-k="${esc(id)}" data-v="1" class="${out ? "" : "on"}">זמין</button><button data-act="fitSet" data-k="${esc(id)}" data-v="0" class="${out ? "on" : ""}">לא זמין</button></div>
-  ${out ? `<h3>סיבה</h3><div class="roles">${WHY.map(w => `<button data-act="why" data-k="${esc(id)}" data-v="${w}" class="${p.out === w ? "on" : ""}">${w}</button>`).join("")}</div><div class="f" style="margin-top:18px"><label>חוזר בתאריך (לא חובה)<input type="date" id="m-back" value="${esc(p.back || "")}"></label></div><p>ביום הזה הוא יחזור להיות זמין לבד. הסיבה רשומה רק אצלך, ולא מופיעה בתמונות, בדף האימון או בלוחות משותפים.</p>` : ""}
+  ${out ? `<h3>סיבה</h3><div class="roles">${WHY.map(w => `<button data-act="why" data-k="${esc(id)}" data-v="${w}" class="${p.out === w ? "on" : ""}">${w}</button>`).join("")}</div><div class="f" style="margin-top:18px"><label>חוזר בתאריך (לא חובה)<input type="date" id="m-back" value="${esc(p.back || "")}"></label></div><p>ביום הזה הוא יחזור להיות זמין לבד. ${teamOn() ? "כל הצוות רואה את הזמינות ואת הסיבה." : "הסיבה רשומה רק אצלך."} היא לא מופיעה בתמונות, בדף האימון או בלוחות ששולחים.</p>` : ""}
   <h3>פעולות</h3>${rows([["photoSquad", photos[p.photo] ? "החלפת תמונה" : "הוספת תמונה", "", "photo", id], ["fitList", "זמינות כל הסגל", `${fit()} מתוך ${squad.length} זמינים`, "list"], ["team", "עריכת הסגל", "מספרים, שמות וכינויים", "team", "home"]])}`,
   () => { const c = $("mface"), img = photoOfId(p.photo), x = c.getContext("2d"); c.width = 264; c.height = 296; if (img) drawBust(x, 264, 296, img); else face(c, "home", p, 34, 100); if ($("m-back")) $("m-back").onchange = e => { setOut(p, p.out, e.target.value); refreshSheet(); homeAgain(); }; }];
 };
-const fitSheet = () => { const n = fit(); return ["מי זמין", squad.length ? `<p class="fitsum"><b>${n}</b> זמינים${squad.length - n ? `, <b>${squad.length - n}</b> לא` : ""}. לחיצה על שחקן משנה, ולחיצה על הסיבה פותחת פרטים.</p>
+const fitSheet = () => { const n = fit(); return ["מי זמין", squad.length ? `<p class="fitsum"><b>${n}</b> זמינים${squad.length - n ? `, <b>${squad.length - n}</b> לא` : ""}. לחיצה על שחקן משנה, ולחיצה על הסיבה פותחת פרטים. ${teamNote()}</p>
   <ul class="fits">${squad.map(p => { const o = isOut(p); return `<li class="${o ? "out" : ""}"><button class="who" data-act="fitFlip" data-k="${esc(p.id)}" aria-pressed="${!o}">${avatar(p)}<span>${esc(p.name)}</span><i>${o ? "" : icon("check")}</i></button>${o ? `<button class="why" data-act="mate" data-k="${esc(p.id)}">${esc(outText(p))}</button>` : ""}</li>`; }).join("")}</ul>${squad.length - n ? `<button class="go alt" data-act="fitAll">כולם זמינים</button>` : ""}` : `<p>קודם צריך סגל.</p><button class="go" data-act="team" data-k="home">לסגל</button>`, drawAvatars]; };
 /* הסימון נראה מיד גם בדף הבית שמאחורי החלונית */
 function homeAgain() { if (!gateOpen()) return renderSide(); document.querySelectorAll(".mate[data-k]").forEach(el => { const p = squad.find(p => p.id === el.dataset.k); if (!p) return; el.classList.toggle("out", isOut(p)); el.querySelector("small").textContent = isOut(p) ? p.out : ""; }); if ($("fitn")) $("fitn").textContent = fit(); }
@@ -39,8 +42,10 @@ function assignAll() {
 }
 /* מי שלא זמין יוצא מאימון חדש, והמקום שלו נשאר פנוי עם המספר */
 const withoutOut = b => { for (const s of b.steps) for (const m of s.markers) { const p = m.pid && squad.find(p => p.id === m.pid); if (p && isOut(p, dayFor(b))) { delete m.pid; delete m.nick; delete m.photo; m.name = ""; } } return b; };
+let sacked = null;
 const nextBare = () => { const l = cur().markers.filter(m => m.kind === "home" && !inSquad(m) && !m.name && m.id !== selected).sort((a, b) => !!b.gk - !!a.gk || a.number - b.number); return l[0]; };
 const squadActs = {
+  squadBack() { if (!sacked) return; squad.push(sacked); sacked = null; sortSquad(); save(); if ($("sheet").open) refreshSheet(); $("toast").classList.remove("on"); },
   mate: k => sheet(mateSheet, k), fitList: () => sheet(fitSheet),
   fitSet(k, v) { const p = squad.find(p => p.id === k); setOut(p, v === "1" ? "" : isOut(p) ? p.out : NOT, v === "1" || !isOut(p) ? "" : undefined); refreshSheet(); homeAgain(); },
   why(k, v) { const p = squad.find(p => p.id === k); setOut(p, p.out === v ? NOT : v); refreshSheet(); homeAgain(); },
