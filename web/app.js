@@ -9,7 +9,7 @@ const native = window.Android;
 const ios = window.webkit?.messageHandlers?.app, tell = (act, on) => ios?.postMessage({ act, on }).catch(() => {});
 const base64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(",") + 1)); r.onerror = no; r.readAsDataURL(blob); });
 const store = { get: k => raw.get(space + k), set: (k, v) => leaving || raw.set(space + k, v) };
-const prefs = { look: "grass", orient: "auto", token: "magnet", tilt: false, names: true, photos: true, face: "cut", size: 1, club: "מכבי חיפה", team: "", ghost: true, speed: "normal", plate: false, mine: null, dash: "run", ...store.get("v3_prefs") };
+const prefs = { look: "grass", orient: "auto", token: "magnet", tilt: false, names: true, photos: true, face: "cut", size: 1, club: "מכבי חיפה", team: "", ghost: true, speed: "normal", plate: false, mine: null, me: null, dash: "run", ...store.get("v3_prefs") };
 let squad = store.get("v3_squad") || [];
 let boards = [];
 (function load() {
@@ -580,16 +580,16 @@ const wordmark = () => `<svg id="mark" viewBox="-20 -1130 4446 1150" role="img" 
 function openLogin() {
   if ($("door")) return;
   stopPlay(); closeSheet(); place(true); document.body.classList.add("gate"); document.body.classList.remove("going");
-  const d = raw.get("v3_door") || {}, logo = [d.crest, store.get("v3_crest")].find(c => /^data:image\/png;base64,[\w+/=]+$/.test(c || "")) || "", need = showroom ? "disabled" : "required";
+  const d = raw.get("v3_door") || {}, logo = [d.crest, store.get("v3_crest")].find(c => /^data:image\/png;base64,[\w+/=]+$/.test(c || "")) || "", need = showroom ? "disabled" : "required", all = showroom ? [] : people(), one = all.find(p => p.id === doorFor), list = all.length && doorFor === null;
   $("lobby").innerHTML = `<div class="gatein portal" id="door"><canvas id="field"></canvas><div class="shade"></div>
     <div class="stack">${logo ? `<img class="badge" src="${logo}" alt="סמל המועדון">` : ""}<h1>${wordmark()}</h1><p class="club">${esc([d.club || prefs.club, d.team || prefs.team].filter(Boolean).join(", "))}</p>
-      <form data-act="signIn" id="login">
-        <div class="bar"><label><span>אימייל</span><input type="email" id="a-email" inputmode="email" autocapitalize="off" autocomplete="username" dir="ltr" ${need} value="${esc(cloud.session?.user.email || d.email || "")}"></label>
+      ${list ? peopleRow(all) : `${one ? `<div class="onep"><span class="pface">${faceOf(one)}</span><b>${esc(callName(one))}</b></div>` : ""}<form data-act="signIn" id="login">
+        <div class="bar">${one ? `<input type="hidden" id="a-email" value="${esc(one.email)}">` : `<label><span>אימייל</span><input type="email" id="a-email" inputmode="email" autocapitalize="off" autocomplete="username" dir="ltr" ${need} value="${esc(all.length ? "" : cloud.session?.user.email || d.email || "")}"></label>`}
           <label><span>סיסמה</span><input type="password" id="a-pass" autocomplete="current-password" dir="ltr" ${need}><button type="button" id="a-eye" aria-label="הצגת הסיסמה" aria-pressed="false">הצגה</button></label>
           <button class="go">התחברות</button></div>
-        <p id="a-msg" role="alert">${cloud.session?.expired ? "החיבור פג. התחברו שוב, העבודה שלכם שמורה." : ""}</p>
-        <small>${showroom ? "זו תצוגה בלבד. לוחצים התחברות בלי למלא פרטים." : "אין לך משתמש או ששכחת סיסמה? פנה למנהל הצוות."}</small></form></div></div>`;
-  $("a-eye").onclick = () => { const p = $("a-pass"), on = p.type === "password"; p.type = on ? "text" : "password"; $("a-eye").textContent = on ? "הסתרה" : "הצגה"; $("a-eye").setAttribute("aria-pressed", on); };
+        <p id="a-msg" role="alert">${cloud.session?.expired && (!one || one.id === cloud.session.user.id) ? "החיבור פג. התחברו שוב, העבודה שלכם שמורה." : ""}</p>
+        <small>${showroom ? "זו תצוגה בלבד. לוחצים התחברות בלי למלא פרטים." : "אין לך משתמש או ששכחת סיסמה? פנה למנהל הצוות."}</small>${all.length ? `<button type="button" class="backp" data-act="doorBack">חזרה למשתמשים</button>` : ""}</form>`}</div></div>`;
+  if ($("a-eye")) $("a-eye").onclick = () => { const p = $("a-pass"), on = p.type === "password"; p.type = on ? "text" : "password"; $("a-eye").textContent = on ? "הסתרה" : "הצגה"; $("a-eye").setAttribute("aria-pressed", on); };
   $("lobby").scrollTop = 0; runDoor(++heroRun);
 }
 function runDoor(run) {
@@ -616,7 +616,7 @@ function openGate() {
   const pick = (k, t, info) => `<button class="pick" data-act="enter" data-k="${k}"><b>${t}</b><small>${info}</small></button>`;
   const line = (act, k, i, t, info) => `<button class="way" data-act="${act}" data-k="${esc(k)}">${icon(i)}<b>${t}</b><small>${esc(info)}</small></button>`;
   $("lobby").innerHTML = `<div class="gatein home"><canvas id="field"></canvas><div class="shade"></div>
-    <button id="who" data-act="account" class="${cloud.session ? "in" : ""}">${cloud.session ? `<i>${esc(cloud.session.user.email[0].toUpperCase())}</i><span><b dir="ltr">${esc(cloud.session.user.email.split("@")[0])}</b><small data-cloud>${esc(cloudLine())}</small></span>` : `${icon("user")}<b>התחברות</b>`}</button>
+    <button id="who" data-act="account" class="${cloud.session ? "in" : ""}">${cloud.session ? `<span class="pface">${faceOf({ ...prefs.me, email: cloud.session.user.email })}</span><span><b>${esc(callName({ ...prefs.me, email: cloud.session.user.email }))}</b><small data-cloud>${esc(cloudLine())}</small></span>` : `${icon("user")}<b>התחברות</b>`}</button>
     <div class="gmain"><div class="brand"><button id="crest" class="${crest ? "has" : ""}" data-act="club" aria-label="סמל ושם המועדון">${crest ? `<img src="${crest.src}" alt="סמל המועדון">` : icon("plus")}</button><button id="clubname" data-act="club"><h1>${esc(prefs.club)}</h1><span>${esc(prefs.team || "TactiHaifa")}</span></button></div>
       <div class="picks">${pick("train", "אימונים", "תרגילים, קבוצות ודף להדפסה")}${pick("anim", "אנימציה", "מהלך שזז, שלב אחרי שלב")}${pick("set", "נייחים", "קרנות, חופשיות ופנדל")}${pick("still", "תמונה טקטית", "מגרש אחד, בלי תנועה")}</div>
       <button class="resume" data-act="resume"><b>המשך</b><span>${esc(board.title)}</span>${icon("next")}</button>
@@ -829,7 +829,7 @@ $("pick").addEventListener("change", async e => {
   c.onpointerup = c.onpointercancel = () => p = null;
   $("zoom").oninput = e => { v.z = +e.target.value; redraw(); };
   c.onwheel = e => { e.preventDefault(); v.z = clamp(v.z * (e.deltaY < 0 ? 1.08 : .93), 1, 4); $("zoom").value = v.z; redraw(); };
-  acts.photoSave = () => { if (setPhoto(photoFor, toData(img, v))) { done(); toast("התמונה נשמרה"); } };
+  acts.photoSave = () => { if (photoFor.me) { setMe({ face: smallFace(img, v) }); return done(); } if (setPhoto(photoFor, toData(img, v))) { done(); toast("התמונה נשמרה"); } };
 });
 $("pickMany").addEventListener("change", async e => {
   let ok = 0; const missed = [];
@@ -1052,7 +1052,7 @@ const acts = {
   mine() { const c = k => { const { color, second, kit } = board[k]; return { color, second, kit }; }; prefs.mine = { home: c("home"), away: c("away"), hold: board.hold ?? 1, size: +(sizeNow() / (board.view === "full" ? 1 : .85)).toFixed(2), xi: board.steps[0].markers.filter(m => m.kind === "home" && inSquad(m)).map(m => ({ pid: inSquad(m).id, x: +m.x.toFixed(3), y: +m.y.toFixed(3), gk: !!m.gk })) }; save(); refreshSheet(); toast("כל לוח חדש ייפתח ככה"); },
   mineOff() { prefs.mine = null; save(); refreshSheet(); toast("לוח חדש ייפתח בסגנון הרגיל"); },
   pace: () => sheet(paceSheet), paceTo(k) { board.pace = +k; commit(); refreshSheet(); }, paceStep(k, v) { if (v === "1") delete board.steps[k].pace; else board.steps[k].pace = +v; commit(); refreshSheet(); }, paceTry() { closeSheet(); step = 0; startPlay(); },
-  ...trainActs, ...squadActs, ...focusActs, ...showActs,
+  ...trainActs, ...squadActs, ...focusActs, ...showActs, ...peopleActs,
   shape(_, v) { shareTall = v === "1"; refreshSheet(); }, image: exportImage, video: exportVideo
 };
 document.addEventListener("click", e => { const b = e.target.closest("button[data-act]"); if (b && !b.disabled) acts[b.dataset.act]?.(b.dataset.k, b.dataset.v); });
