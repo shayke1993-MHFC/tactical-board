@@ -123,6 +123,8 @@ function between(a, b, t, flow) {
     if (!n) { if (t < .5) markers.push({ ...m, alpha: 1 - 2 * t }); continue; }
     const go = gait(m, n), [x, y] = posAt(a, m, n, go(at(m))), out = { ...n, x, y };
     if (m.glow || n.glow) { out.glow = n.glow || m.glow; if (!m.glow || !n.glow) out.glowA = n.glow ? t : 1 - t; }
+    /* כיוון ומרחק, כדי שדמות גוף מלא תרוץ */
+    if (isPlayer(m) && metres(m, n) > .4) { const e = go(at(m)); if (e > 0 && e < 1) { const [px, py] = posAt(a, m, n, Math.min(1, e + .02)), still = (p, q) => { const u = p?.markers.find(k => k.id === m.id), w = q?.markers.find(k => k.id === m.id); return !u || !w || metres(u, w) < .4; }; out.mv = { dx: px - x || (n.x - m.x) * .02, dy: py - y || (n.y - m.y) * .02, d: metres(m, n) * e, amp: Math.min(1, (flow && !still(flow.prev, a) ? 1 : e * 9), (flow && !still(b, flow.next) ? 1 : (1 - e) * 9)) }; } }
     /* שובל: החלק האחרון של הדרך. בתנועה רציפה הוא ממשיך גם מהשלב הקודם */
     if (m.trail) { const pm = flow?.prev?.markers.find(q => q.id === m.id); out.path = []; for (let i = 0; i <= 18; i++) { const v = t - .6 * (1 - i / 18); if (v >= 0) out.path.push(posAt(a, m, n, go(at(m, v)))); else if (pm?.trail) out.path.push(posAt(flow.prev, pm, m, 1 + v)); } if (!flow || !flow.next) out.pathA = clamp((1 - t) * 5, 0, 1); }
     markers.push(out);
@@ -178,7 +180,7 @@ function layout(w, h, o) {
     /* מרכז האסימון וגודלו; במבט יציע הוא עומד על הדשא */
     spot(m) { let [x, y] = g.at(m.x, m.y); const r = g.r * g.q(m.x, m.y) * (tilt ? 1.15 : 1) * (m.size || 1);
       /* כדור אצל שחקן נצמד לפינה שלו, כדי לא להסתיר את המספר */
-      if (m.kind === "ball") for (const p of g.near || []) { const [a, b] = g.at(p.x, p.y), d = Math.hypot(a - x, b - y), R = r * 2.1; if (d < R) { const k = 1 - d / R; x += r * .8 * k; y -= r * (tilt ? 1.6 : .95) * k; break; } }
+      if (m.kind === "ball") for (const p of g.near || []) { const [a, b] = g.at(p.x, p.y), d = Math.hypot(a - x, b - y), R = r * 2.1; if (d < R) { const k = 1 - d / R; if (o.token === "figure") { x += r * .95 * k; y += r * (tilt ? .1 : 1.1) * k; break; } x += r * .8 * k; y -= r * (tilt ? 1.6 : .95) * k; break; } }
       return { x, y: y - (tilt && isPlayer(m) ? r * .8 : 0), r, ground: y }; }
   };
   return g;
@@ -414,9 +416,10 @@ function drawMarker(c, g, m, board, k, o) {
   if (o.lite && m.kind === "text") return;
   const { x, y, r, ground } = g.spot(m); o.at = { x, y };
   c.save(); c.globalAlpha = m.alpha ?? 1; c.lineJoin = "round"; c.translate(x, y);
-  if (m.glow && isPlayer(m)) { const im = !o.lite && photoOf(m), feet = im && cutOut(im); drawGlow(c, m, r, g.tilt ? ground - y : feet ? r * 1.14 : 0, g.tilt || feet); }
+  const fig = o.token === "figure" && !o.lite && isPlayer(m);
+  if (m.glow && isPlayer(m)) { const im = !o.lite && !fig && photoOf(m), feet = fig || im && cutOut(im); drawGlow(c, m, r, g.tilt ? ground - y : feet ? r * 1.14 : 0, g.tilt || feet); }
   if (o.selected && o.selected === m.id || o.group?.includes(m.id)) {
-    const im = isPlayer(m) && photoOf(m), feet = im && cutOut(im);
+    const im = isPlayer(m) && !fig && photoOf(m), feet = fig || im && cutOut(im);
     c.fillStyle = k.pick ? "rgba(27,107,69,.14)" : "rgba(255,255,255,.22)"; c.strokeStyle = k.pick || "#FFFFFF"; c.lineWidth = Math.max(1.5, r * .09);
     c.beginPath(); if (feet) c.ellipse(0, r * 1.14, r * 1.75, r * .6, 0, 0, 7); else c.arc(0, 0, r * (m.kind === "ladder" ? 2.3 : 1.65), 0, 7); c.fill(); c.stroke();
   }
@@ -438,9 +441,13 @@ function drawMarker(c, g, m, board, k, o) {
     }
     c.restore(); c.strokeStyle = "rgba(10,30,20,.75)"; c.lineWidth = R * .08; c.stroke();
   } else {
-    const face = o.lite ? null : photoOf(m);
+    const face = o.lite || fig ? null : photoOf(m);
     if (face) { drawPhoto(c, g, m, board, k, o, face, r, ground - y); c.restore(); return; }
     const team = m.bib ? { color: m.bib } : board[m.kind], color = m.bib || (m.gk ? (m.kind === "home" ? "#FFD21F" : "#7B5CFA") : team.color), plain = m.gk || !team.kit || team.kit === "plain";
+    if (fig) { /* כפות הרגליים על המקום במגרש */
+      const down = g.tilt ? ground - y : r * 1.25; c.save(); c.translate(0, down); c.fillStyle = "rgba(4,36,15,.36)"; c.beginPath(); c.ellipse(r * .1, -r * .02, r * .72, r * .24, 0, 0, 7); c.fill(); drawFigure(c, g, m, team, color, r); c.restore();
+      drawLabel(c, m, k, o, r, down + r * 1.05); c.restore(); return;
+    }
     if (g.tilt) { c.fillStyle = "rgba(4,36,15,.42)"; c.beginPath(); c.ellipse(r * .12, ground - y + r * .1, r * .85, r * .3, 0, 0, 7); c.fill(); }
     const shape = q => { c.beginPath(); if (o.token === "shirt") { SHIRT.forEach(p => c.lineTo(p[0] * q, p[1] * q)); c.quadraticCurveTo(0, -q * .5, -.42 * q, -.92 * q); c.closePath(); } else c.arc(0, 0, q, 0, 7); };
     if (o.token === "shirt") {
@@ -508,7 +515,7 @@ function drawPhoto(c, g, m, board, k, o, img, r, drop) {
   drawLabel(c, m, k, o, r, r * 2.45);
 }
 function drawTile(c, size, kind, board, token) {
-  const r = size * (kind === "ladder" ? .24 : kind === "goal" || kind === "gate" ? .34 : isPlayer({ kind }) ? .36 : kind === "ball" ? .62 : .4), m = { id: "tile", kind, x: 0, y: 0, number: "", name: "א", gk: false };
+  const r = size * (kind === "ladder" ? .24 : kind === "goal" || kind === "gate" ? .34 : isPlayer({ kind }) ? .36 : kind === "ball" ? .62 : .4) * (token === "figure" && isPlayer({ kind }) ? .74 : 1), m = { id: "tile", kind, x: 0, y: 0, number: "", name: "א", gk: false };
   drawMarker(c, { tilt: false, spot: () => ({ x: size / 2, y: size / 2 + (kind === "pole" ? size * .05 : 0), r, ground: size / 2 }) }, m, board, LOOKS.grass, { token });
 }
 

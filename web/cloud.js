@@ -84,7 +84,7 @@ const VIEW = ["look", "token", "face", "names", "photos", "ghost", "speed", "pla
 const photosOn = () => prefs.cloudPhotos !== false;
 const profile = () => ({ squad: teamOn() ? [] : squad.map(p => ({ id: p.id, number: p.number, name: p.name, gk: !!p.gk, ...(p.nick ? { nick: p.nick } : {}), ...(p.out ? { out: p.out } : {}), ...(p.out && p.back ? { back: p.back } : {}), ...(photosOn() && p.photo ? { photo: p.photo } : {}) })), cloudPhotos: photosOn(), view: Object.fromEntries(VIEW.map(k => [k, prefs[k]])), club: prefs.club, team: prefs.team, crest: store.get("v3_crest") });
 const enc = encodeURIComponent, mine = () => `owner=eq.${cloud.session.user.id}`;
-const working = () => (sheetFn === timesSheet && $("sheet").open) || drag || pinch || playing || exporting || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "");
+const working = () => (sheetFn === timesSheet && $("sheet").open) || show || drag || pinch || playing || exporting || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "");
 const back1 = { Prefer: "return=representation" };
 
 function syncSoon(ms = 2500) { if (!cloud.session) return; clearTimeout(cloud.timer); cloud.timer = setTimeout(() => sync(), ms); }
