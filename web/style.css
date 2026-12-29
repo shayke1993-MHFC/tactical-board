@@ -306,3 +306,5 @@ dialog .roles button.on{background:#fff;color:#0A2A1F}
 /* יותר צבעים: בטלפון שתי שורות, ובסרגל של חץ מסומן גוללים לצד */
 #ctx:not(.panel) .inks{overflow-x:auto;scrollbar-width:none;justify-content:flex-start;max-width:min(448px,calc(100vw - 144px))}#ctx:not(.panel) .inks button{flex:none}
 @media (max-width:759px){#ctx.panel .inks{display:grid;grid-template-columns:repeat(6,1fr);justify-items:center;gap:0}#ctx.panel .inks button{height:38px}}
+/* בחירה מרובה והדגשה */
+#ctx>.count{background:var(--glass);color:#fff}.inks.wide{flex-wrap:wrap;margin-bottom:12px}.inks.wide button::before{width:28px;height:28px;box-shadow:0 0 0 1px rgba(255,255,255,.35)}.inks.wide .on::before{box-shadow:0 0 0 3px var(--paper),0 0 0 5px #fff}

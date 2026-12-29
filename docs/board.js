@@ -43,7 +43,7 @@ function readBoard(o) {
   const step = s => ({
     note: String(s.note || ""), ...(s.drill && typeof s.drill === "object" ? { drill: { ...s.drill } } : {}), ...(+s.pace ? { pace: clamp(+s.pace, .25, 4) } : {}),
     markers: (s.markers || []).map(m => ({
-      id: String(m.id || uid()), kind: ["home", "away", "ball", "text", ...Object.keys(GEAR)].includes(m.kind) ? m.kind : "cone", rot: +m.rot || 0, ...(m.photo ? { photo: String(m.photo) } : {}), ...(m.pid ? { pid: String(m.pid) } : {}), ...(m.size ? { size: clamp(+m.size || 1, .3, 3) } : {}), ...(m.nick ? { nick: String(m.nick).slice(0, 14) } : {}), ...(/^#[0-9a-f]{6}$/i.test(m.bib || "") ? { bib: m.bib } : {}), ...(m.role ? { role: String(m.role).slice(0, 18) } : {}), ...(Array.isArray(m.go) ? { go: goOf(+m.go[0], +m.go[1]).go || [0, 1] } : {}),
+      id: String(m.id || uid()), kind: ["home", "away", "ball", "text", ...Object.keys(GEAR)].includes(m.kind) ? m.kind : "cone", rot: +m.rot || 0, ...(m.photo ? { photo: String(m.photo) } : {}), ...(m.pid ? { pid: String(m.pid) } : {}), ...(m.size ? { size: clamp(+m.size || 1, .3, 3) } : {}), ...(m.nick ? { nick: String(m.nick).slice(0, 14) } : {}), ...(/^#[0-9a-f]{6}$/i.test(m.bib || "") ? { bib: m.bib } : {}), ...(/^#[0-9a-f]{6}$/i.test(m.glow || "") ? { glow: m.glow } : {}), ...(m.trail ? { trail: true } : {}), ...(m.role ? { role: String(m.role).slice(0, 18) } : {}), ...(Array.isArray(m.go) ? { go: goOf(+m.go[0], +m.go[1]).go || [0, 1] } : {}),
       x: clamp(+m.x || 0, -.12, 1.12), y: clamp(+m.y || 0, -.2, 1.2),
       number: String(m.number ?? ""), name: String(m.name ?? ""), gk: "gk" in m ? !!m.gk : String(m.number) === "1"
     })),
@@ -63,7 +63,7 @@ function readBoard(o) {
 function advance(s) {
   const next = clone(s), ball = s.markers.find(m => m.kind === "ball");
   next.note = ""; delete next.pace; for (const m of next.markers) delete m.go;
-  next.marks = next.marks.filter(k => k.kind === "ZONE").map(k => ({ ...k, id: uid() }));
+  next.marks = next.marks.filter(k => k.kind === "ZONE" || k.kind === "LINK").map(k => k.kind === "LINK" ? k : { ...k, id: uid() });
   for (const k of s.marks) {
     const from = { x: k.x1, y: k.y1 }, to = { x: k.x2, y: k.y2 };
     if (k.kind === "RUN" || k.kind === "DRIBBLE") {
@@ -90,7 +90,8 @@ const duration = (b, s) => stepStart(b, b.steps.length, s);
 function sceneAt(b, ms, s) {
   const last = b.steps.length - 1; let i = 0; while (i < last && ms >= stepStart(b, i + 1, s)) i++;
   const t = i === last ? 0 : clamp((ms - stepStart(b, i, s) - holdMs(b, i, s)) / moveMs(b, i, s), 0, 1);
-  return !t ? { scene: b.steps[i], i, t: 0 } : { scene: between(b.steps[i], b.steps[i + 1], t, (b.hold ?? 1) < .2 ? { prev: b.steps[i - 1], next: b.steps[i + 2] } : null), i, t };
+  const flows = (b.hold ?? 1) < .2; /* בתנועה רציפה גם הרגע שבין השלבים מצויר כתנועה, אחרת השובל מהבהב */
+  return !t && !(flows && i && i < last) ? { scene: b.steps[i], i, t: 0 } : { scene: between(b.steps[i], b.steps[i + 1], t, flows ? { prev: b.steps[i - 1], next: b.steps[i + 2] } : null), i, t };
 }
 const curve = (k, t) => {
   const c = control(k), u = 1 - t;
@@ -102,8 +103,13 @@ const carrier = (a, m) => { if (m.kind !== "ball" || m.go) return null; const k 
 const timeOf = (a, m) => m.go || carrier(a, m)?.go || [0, 1];
 const movers = (a, b) => a.markers.filter(m => { const n = b?.markers.find(q => q.id === m.id); return n && metres(m, n) > .4; });
 /* flow: בתנועה רציפה מי שממשיך לזוז גם בשלב הבא לא מאט באמצע, ומסירה עפה במהירות קבועה */
+function posAt(a, m, n, e) {
+  const k = a.marks.find(k => k.cx != null && ["RUN", "PASS", "DRIBBLE"].includes(k.kind) && metres(m, { x: k.x1, y: k.y1 }) < 5 && metres(n, { x: k.x2, y: k.y2 }) < 5);
+  if (!k) return [m.x + (n.x - m.x) * e, m.y + (n.y - m.y) * e];
+  const p = curve(k, e), u = 1 - e; return [p.x + (m.x - k.x1) * u + (n.x - k.x2) * e, p.y + (m.y - k.y1) * u + (n.y - k.y2) * e];
+}
 function between(a, b, t, flow) {
-  const at = m => { const [s, f] = timeOf(a, m); return clamp((t - s) / (f - s), 0, 1); }, ease = u => u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2, markers = [], ball = a.markers.find(m => m.kind === "ball");
+  const at = (m, v = t) => { const [s, f] = timeOf(a, m); return clamp((v - s) / (f - s), 0, 1); }, ease = u => u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2, markers = [], ball = a.markers.find(m => m.kind === "ball");
   const owner = k => k.kind === "PASS" ? (ball && metres(ball, { x: k.x1, y: k.y1 }) < 5 ? ball : null) : a.markers.find(m => m.id === k.who);
   const gait = (m, n) => {
     if (!flow) return ease;
@@ -115,20 +121,17 @@ function between(a, b, t, flow) {
   for (const m of a.markers) {
     const n = b.markers.find(q => q.id === m.id);
     if (!n) { if (t < .5) markers.push({ ...m, alpha: 1 - 2 * t }); continue; }
-    const e = gait(m, n)(at(m)); let x = m.x + (n.x - m.x) * e, y = m.y + (n.y - m.y) * e;
-    const k = a.marks.find(k => k.cx != null && ["RUN", "PASS", "DRIBBLE"].includes(k.kind) &&
-      metres(m, { x: k.x1, y: k.y1 }) < 5 && metres(n, { x: k.x2, y: k.y2 }) < 5);
-    if (k) {
-      const p = curve(k, e), u = 1 - e;
-      x = p.x + (m.x - k.x1) * u + (n.x - k.x2) * e; y = p.y + (m.y - k.y1) * u + (n.y - k.y2) * e;
-    }
-    markers.push({ ...n, x, y });
+    const go = gait(m, n), [x, y] = posAt(a, m, n, go(at(m))), out = { ...n, x, y };
+    if (m.glow || n.glow) { out.glow = n.glow || m.glow; if (!m.glow || !n.glow) out.glowA = n.glow ? t : 1 - t; }
+    /* שובל: החלק האחרון של הדרך. בתנועה רציפה הוא ממשיך גם מהשלב הקודם */
+    if (m.trail) { const pm = flow?.prev?.markers.find(q => q.id === m.id); out.path = []; for (let i = 0; i <= 18; i++) { const v = t - .6 * (1 - i / 18); if (v >= 0) out.path.push(posAt(a, m, n, go(at(m, v)))); else if (pm?.trail) out.path.push(posAt(flow.prev, pm, m, 1 + v)); } if (!flow || !flow.next) out.pathA = clamp((1 - t) * 5, 0, 1); }
+    markers.push(out);
   }
   if (t >= .5) for (const n of b.markers) if (!a.markers.some(m => m.id === n.id)) markers.push({ ...n, alpha: 2 * t - 1 });
   return {
     note: t < .5 ? a.note : b.note, markers,
-    marks: [...a.marks.map(k => { const m = owner(k); return { ...k, alpha: clamp((1 - (m ? at(m) : t)) * 1.6, 0, 1) }; }),
-      ...b.marks.map(k => ({ ...k, alpha: clamp(t * 4 - 3, 0, 1) }))].filter(k => k.alpha > 0)
+    marks: [...a.marks.filter(k => k.kind === "LINK").map(k => b.marks.some(q => q.id === k.id) ? k : { ...k, alpha: 1 - t }), ...b.marks.filter(k => k.kind === "LINK" && !a.marks.some(q => q.id === k.id)).map(k => ({ ...k, alpha: t })), ...a.marks.filter(k => k.kind !== "LINK").map(k => { const m = owner(k); return { ...k, alpha: clamp((1 - (m ? at(m) : t)) * 1.6, 0, 1) }; }),
+      ...b.marks.filter(k => k.kind !== "LINK").map(k => ({ ...k, alpha: clamp(t * 4 - 3, 0, 1) }))].filter(k => k.alpha !== 0)
   };
 }
 
@@ -186,11 +189,13 @@ function drawBoard(c, w, h, board, scene, o) {
   c.save(); c.lineJoin = c.lineCap = "round";
   if (o.lite || o.live) drawPitch(c, w, h, g, k, o); else c.drawImage(pitchImage(w, h, c.getTransform().a, g, k, o), 0, 0, w, h);
   if (o.ghost) drawGhost(c, g, o.ghost, scene, k);
-  for (const m of [...scene.marks].sort((a, b) => (b.kind === "ZONE") - (a.kind === "ZONE"))) drawMark(c, g, m, k, o.selected === m.id, o);
+  for (const m of [...scene.marks].sort((a, b) => (b.kind === "ZONE") - (a.kind === "ZONE"))) m.kind === "LINK" ? drawLink(c, g, m, k, o.selected === m.id, o, scene.markers) : drawMark(c, g, m, k, o.selected === m.id, o);
+  for (const m of scene.markers) if (m.path?.length > 1) drawTrail(c, g, m, k);
   o.labels = o.tidy ? [] : null;
   const order = m => m.kind === "ball" ? 3 : m.kind === "home" ? 2 : m.kind === "away" ? 1 : m.kind === "text" ? 4 : 0;
   const rank = m => g.tilt && isPlayer(m) ? 1 : order(m);
   for (const m of [...scene.markers].sort((a, b) => rank(a) - rank(b) || (g.tilt ? g.at(a.x, a.y)[1] - g.at(b.x, b.y)[1] : 0))) drawMarker(c, g, m, board, k, o);
+  for (const m of scene.marks) if (m.kind === "LINK" && m.dim) drawLink(c, g, m, k, false, o, scene.markers, true); /* המרחקים מעל השחקנים */
   c.restore();
   return g;
 }
@@ -409,7 +414,8 @@ function drawMarker(c, g, m, board, k, o) {
   if (o.lite && m.kind === "text") return;
   const { x, y, r, ground } = g.spot(m); o.at = { x, y };
   c.save(); c.globalAlpha = m.alpha ?? 1; c.lineJoin = "round"; c.translate(x, y);
-  if (o.selected && o.selected === m.id) {
+  if (m.glow && isPlayer(m)) { const im = !o.lite && photoOf(m), feet = im && cutOut(im); drawGlow(c, m, r, g.tilt ? ground - y : feet ? r * 1.14 : 0, g.tilt || feet); }
+  if (o.selected && o.selected === m.id || o.group?.includes(m.id)) {
     const im = isPlayer(m) && photoOf(m), feet = im && cutOut(im);
     c.fillStyle = k.pick ? "rgba(27,107,69,.14)" : "rgba(255,255,255,.22)"; c.strokeStyle = k.pick || "#FFFFFF"; c.lineWidth = Math.max(1.5, r * .09);
     c.beginPath(); if (feet) c.ellipse(0, r * 1.14, r * 1.75, r * .6, 0, 0, 7); else c.arc(0, 0, r * (m.kind === "ladder" ? 2.3 : 1.65), 0, 7); c.fill(); c.stroke();
@@ -634,7 +640,7 @@ function mirror(b) {
   const f = v => 1 - v;
   for (const s of b.steps) {
     for (const m of s.markers) { m.y = f(m.y); if (m.rot) m.rot = (360 - m.rot) % 360; }
-    for (const k of s.marks) { k.y1 = f(k.y1); k.y2 = f(k.y2); if (k.cy != null) k.cy = f(k.cy); if (k.pts) k.pts = k.pts.map(p => [p[0], f(p[1])]); }
+    for (const k of s.marks) { if (k.kind === "LINK") continue; k.y1 = f(k.y1); k.y2 = f(k.y2); if (k.cy != null) k.cy = f(k.cy); if (k.pts) k.pts = k.pts.map(p => [p[0], f(p[1])]); }
   }
   if (b.cam) b.cam.y = f(b.cam.y);
 }

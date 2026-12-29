@@ -135,7 +135,8 @@ function paintNow() {
   const inset = { t: s.top, l: s.left, r: w - s.right, b: h - s.bottom }, live = !!pinch;
   if (playing) { const f = sceneAt(reel(), playing.ms, pace()); geo = drawBoard(ctx, w, h, board, f.scene, look({ inset, live })); return; }
   const scene = drag?.preview ? { ...cur(), marks: [...cur().marks, drag.preview] } : cur();
-  geo = drawBoard(ctx, w, h, board, scene, look({ inset, live, selected, ghost: prefs.ghost && step && !isTrain(board) ? board.steps[step - 1] : null }));
+  geo = drawBoard(ctx, w, h, board, scene, look({ inset, live, selected, group: picked().map(m => m.id), ghost: prefs.ghost && step && !isTrain(board) ? board.steps[step - 1] : null }));
+  drawOver(ctx);
 }
 new ResizeObserver(paint).observe($("stage")); addEventListener("resize", paint);
 
@@ -215,15 +216,17 @@ function renderCtx() {
   const inks = on => `<div class="inks">${Object.entries(INKS).map(([c, t]) => `<button data-act="ink" data-k="${c}" class="${c === on ? "on" : ""} ${c ? "" : "auto"}" style="--c:${c || "none"}" aria-label="צבע ${t}" title="${t}"></button>`).join("")}</div>`;
   const tile = (act, key, on, pic, t) => `<button class="tile ${on ? "on" : ""}" data-act="${act}" data-k="${key}">${pic}<span>${esc(t)}</span></button>`;
   let h = "", panel = false;
-  if (tool === "add") { panel = true; h = `<div class="tiles gear">${ADD.map(([k, t]) => tile("add", k, add === k, k === "text" ? icon("text") : k === "wall" ? icon("wall") : `<canvas data-gear="${k}"></canvas>`, t || board[k].name)).join("")}</div>`; }
+  const many = !m && !k && (picked().length || picking());
+  if (many) h = groupBar(b);
+  else if (tool === "add") { panel = true; h = `<div class="tiles gear">${ADD.map(([k, t]) => tile("add", k, add === k, k === "text" ? icon("text") : k === "wall" ? icon("wall") : `<canvas data-gear="${k}"></canvas>`, t || board[k].name)).join("")}</div>`; }
   else if (tool === "draw") { panel = true; h = `<div class="tiles">${DRAW.map(([k, t, i]) => tile("draw", k, draw === k, icon(i || ((k === "RUN") === (prefs.dash === "run") ? "pass" : "run")), t)).join("")}</div>${inks(ink)}`; }
   else if (tool === "erase") h = cur().marks.length ? b("clearMarks", "erase", "ניקוי כל הציורים בשלב") : "";
   else if (m) h = (isPlayer(m) ? b("editPlayer", "edit", m.name || `שחקן ${m.number}`) + (m.kind === "home" || isTrain(board) ? (inSquad(m) ? b("sub", "swap", "חילוף") : b("sub", "team", "שיבוץ שחקן")) : "") + (isTrain(board) ? b("side", "team", "קבוצה") : "") : "")
-    + `<span class="grow"><button data-act="grow" data-k="-1" aria-label="הקטנה">−</button><button data-act="grow" data-k="1" aria-label="הגדלה">+</button></span>`
+    + (isPlayer(m) ? b("glow", "glow", "הדגשה") : "") + b("more", "plus", "בחירת עוד") + `<span class="grow"><button data-act="grow" data-k="-1" aria-label="הקטנה">−</button><button data-act="grow" data-k="1" aria-label="הגדלה">+</button></span>`
     + (board.mode === "anim" && movers(cur(), board.steps[step + 1]).includes(m) ? b("times", "clock", "תזמון") : "") + (isPlayer(m) && board.set ? b("role", "flag", m.role || "תפקיד") : "") + (m.kind === "text" ? b("editText", "edit", "עריכה") : "") + (TURNS.includes(m.kind) ? b("turn", "turn", "סיבוב") : "") + b("remove", "erase", "הסרה", "danger");
-  else if (k) h = inks(k.color || "") + (k.cx != null ? b("straight", "straight", "יישור") : "") + (k.kind === "ZONE" ? b("dim", "size", k.dim ? "בלי מידות" : "מידות") : "") + b("remove", "erase", "הסרה", "danger");
+  else if (k) h = inks(k.color || "") + (k.cx != null ? b("straight", "straight", "יישור") : "") + (k.kind === "LINK" ? linkBar(b, k) : "") + (k.kind === "ZONE" ? b("dim", "size", k.dim ? "בלי מידות" : "מידות") : "") + b("remove", "erase", "הסרה", "danger");
   /* הכפתורים צפים מעל המגרש, בצד שרחוק ממה שנבחר, כדי שהמגרש לא יזוז תוך כדי גרירה */
-  const s = $("stage").getBoundingClientRect(), y = !geo || playing ? 0 : m ? geo.spot(m).y : k ? Math.max(geo.at(k.x1, k.y1)[1], geo.at(k.x2, k.y2)[1]) : 0;
+  const s = $("stage").getBoundingClientRect(), y = !geo || playing ? 0 : many || k?.kind === "LINK" ? Math.max(0, ...(many ? picked() : linkEnds(k, cur().markers)).map(m => geo.spot(m).y)) : m ? geo.spot(m).y : k ? Math.max(geo.at(k.x1, k.y1)[1], geo.at(k.x2, k.y2)[1]) : 0;
   $("ctx").className = panel ? "panel" : y > s.bottom - 110 - (geo?.r || 0) * 2 ? "up" : ""; $("app").classList.toggle("tooling", panel);
   if (board.ro) h = b("dupBoard", "copy", "שמירת עותק אצלי"); else if (!h && tool === "move" && board.set) h = b("flip", "swap", "היפוך צד") + b("sizes", "size", "גודל");
   $("ctx").innerHTML = h;
@@ -271,6 +274,7 @@ function hitMarker(x, y, min = 24) {
 function hitMark(x, y) {
   let best = null, d = 20;
   for (const k of cur().marks) {
+    if (k.kind === "LINK") continue;
     if (k.kind === "ZONE") {
       const a = geo.at(k.x1, k.y1), b = geo.at(k.x2, k.y2);
       if (!best && x > Math.min(a[0], b[0]) - 8 && x < Math.max(a[0], b[0]) + 8 && y > Math.min(a[1], b[1]) - 8 && y < Math.max(a[1], b[1]) + 8) best = k;
@@ -279,7 +283,7 @@ function hitMark(x, y) {
     if (k.kind === "PEN") { for (const p of k.pts) { const [a, b] = geo.at(...p), q = Math.hypot(a - x, b - y); if (q < d) { d = q; best = k; } } continue; }
     for (let i = 0; i <= 24; i++) { const p = curve(k, i / 24), [a, b] = geo.at(p.x, p.y), q = Math.hypot(a - x, b - y); if (q < d) { d = q; best = k; } }
   }
-  return best;
+  return best && best.kind !== "ZONE" ? best : hitLink(x, y) || best;
 }
 /* ---------- זום ---------- */
 let pinch = null; const fingers = new Map();
@@ -309,12 +313,13 @@ canvas.addEventListener("pointerdown", e => {
   drag = { id: e.pointerId, x, y, p, moved: false };
   if (tool === "move") {
     const k = mark(selected);
-    if (k && k.kind !== "PEN") {
+    if (k && k.kind !== "PEN" && k.kind !== "LINK") {
       const mid = curve(k, .5), near = q => { const [a, b] = geo.at(q.x, q.y); return Math.hypot(a - x, b - y) < 22; };
       if (k.kind !== "ZONE" && near(mid)) drag.bend = k; else if (near({ x: k.x2, y: k.y2 })) drag.end = k;
     }
     if (!drag.bend && !drag.end) {
       const m = hitMarker(x, y), q = !m && hitMark(x, y);
+      if (groupDown(e, m, q, x, y)) { paint(); return; }
       selected = (m || q)?.id || null; drag.item = m; drag.mark = q || null; drag.pan = !m && !q && board.cam ? geo.from(x, y) : null; drag.from = clone(m || q || {});
       renderCtx(); renderSide();
     }
@@ -332,13 +337,14 @@ canvas.addEventListener("pointermove", e => {
   if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 5) return;
   drag.moved = true;
   if (drag.pan) { setCam(board.cam?.z || 1, drag.pan, [x, y]); return; }
+  if (groupMove(x, y, p)) return;
   const dx = p.x - drag.p.x, dy = p.y - drag.p.y, f = drag.from;
   if (drag.bend) {
     const k = drag.bend; k.cx = 2 * p.x - (k.x1 + k.x2) / 2; k.cy = 2 * p.y - (k.y1 + k.y2) / 2;
   } else if (drag.end) {
     const k = drag.end; if (k.cx != null) { k.cx += (p.x - k.x2) / 2; k.cy += (p.y - k.y2) / 2; } k.x2 = p.x; k.y2 = p.y;
   } else if (drag.item) {
-    const m = drag.item, { x: nx, y: ny } = rim(f.x + dx, f.y + dy);
+    const m = drag.item, at = rim(f.x + dx, f.y + dy), [nx, ny] = e.altKey ? [at.x, at.y] : snap(m, at.x, at.y);
     for (const k of cur().marks) if (k.who === m.id) { k.x1 = nx; k.y1 = ny; }
     m.x = nx; m.y = ny;
   } else if (drag.mark) {
@@ -358,6 +364,7 @@ function endDrag(e) {
   if (!drag || drag.id !== e.pointerId) return;
   const d = drag; drag = null;
   if (e.type === "pointercancel") { const b = JSON.parse(last); boards[boards.indexOf(board)] = board = b; render(); return; }
+  if (groupUp(d)) return;
   const [x, y] = px(e), p = toField(x, y);
   if (tool === "add") {
     if (add === "wall") { /* ארבעה שחקנים, פונים לכדור או לשער, במספרים פנויים */
@@ -385,7 +392,7 @@ canvas.addEventListener("pointerup", endDrag); canvas.addEventListener("pointerc
 canvas.addEventListener("dblclick", () => { if (tool === "move" && isPlayer(marker(selected) || {})) acts.editPlayer(); });
 function removeItem(id) {
   if (marker(id)) { onward(s => { s.markers = s.markers.filter(m => m.id !== id); s.marks = s.marks.filter(k => k.who !== id); }); if (step < board.steps.length - 1) toast(isTrain(board) ? "הוסר מהתרגיל הזה והלאה" : "הוסר מהשלב הזה והלאה", "undo"); }
-  else cur().marks = cur().marks.filter(k => k.id !== id);
+  else if (mark(id)?.kind === "LINK") forth(s => { s.marks = s.marks.filter(k => k.id !== id); }); else cur().marks = cur().marks.filter(k => k.id !== id);
   selected = null; commit();
 }
 
@@ -962,7 +969,7 @@ const acts = {
   toAnim() { board.mode = "anim"; closeSheet(); commit(); toast("אפשר להוסיף שלבים למטה"); },
   toStill() { const b = copyBoard(board); b.mode = "still"; b.steps = [clone(cur())]; b.title = board.title.slice(0, 48) + ", תמונה"; closeSheet(); open(b); toast("נוצרה תמונה טקטית נפרדת"); }, pick(k) { tool = "move"; selected = k; render(); }, unpick() { selected = null; render(); },
   gkSide(_, v) { eachMarker(selected, m => m.gk = v === "1"); commit(); }, boardMenu: k => sheet(boardMenuSheet, k), stepMenu: () => sheet(isTrain(board) ? drillSheet : stepSheet),
-  tool(k) { if (k === "team") return isTrain(board) ? acts.groups() : acts.team("home"); tool = k; selected = null; render(); },
+  tool(k) { if (k === "team") return isTrain(board) ? acts.groups() : acts.team("home"); tool = k; selected = null; dropGroup(); render(); },
   add(k) { add = k; renderCtx(); }, draw(k) { draw = k; renderCtx(); },
   go(k) { step = lastStep = +k; selected = null; render(); showStep(); },
   addStep() {
@@ -987,7 +994,7 @@ const acts = {
   color(k) { board[sheetArg].color = k; commit(); refreshSheet(); },
   color2(k) { board[sheetArg].second = k; commit(); refreshSheet(); }, kit(k) { board[sheetArg].kit = k; commit(); refreshSheet(); },
   tilt() { prefs.tilt = !prefs.tilt; save(); render(); },
-  ink(k) { const m = mark(selected); if (m) { if (k) m.color = k; else delete m.color; commit(); } else { ink = k; renderCtx(); } },
+  ink(k) { const m = mark(selected); if (m) { (m.kind === "LINK" ? f => linkEach(m.id, f) : f => f(m))(m => { if (k) m.color = k; else delete m.color; }); commit(); } else { ink = k; renderCtx(); } },
   turn() { const a = ((marker(selected).rot || 0) + 45) % 360; onward(s => s.markers.filter(m => m.id === selected).forEach(m => m.rot = a)); commit(); },
   editText: () => sheet(() => ["טקסט על המגרש", `<form data-act="saveText"><input type="text" id="f-text" maxlength="30" value="${esc(marker(selected).name)}" aria-label="טקסט"><button class="go">שמירה</button></form>`, () => $("f-text").select()]),
   saveText() { const t = $("f-text").value.trim(); closeSheet(); if (!t) return removeItem(selected); eachMarker(selected, m => m.name = t); commit(); },
@@ -1045,7 +1052,7 @@ const acts = {
   mine() { const c = k => { const { color, second, kit } = board[k]; return { color, second, kit }; }; prefs.mine = { home: c("home"), away: c("away"), hold: board.hold ?? 1, size: +(sizeNow() / (board.view === "full" ? 1 : .85)).toFixed(2), xi: board.steps[0].markers.filter(m => m.kind === "home" && inSquad(m)).map(m => ({ pid: inSquad(m).id, x: +m.x.toFixed(3), y: +m.y.toFixed(3), gk: !!m.gk })) }; save(); refreshSheet(); toast("כל לוח חדש ייפתח ככה"); },
   mineOff() { prefs.mine = null; save(); refreshSheet(); toast("לוח חדש ייפתח בסגנון הרגיל"); },
   pace: () => sheet(paceSheet), paceTo(k) { board.pace = +k; commit(); refreshSheet(); }, paceStep(k, v) { if (v === "1") delete board.steps[k].pace; else board.steps[k].pace = +v; commit(); refreshSheet(); }, paceTry() { closeSheet(); step = 0; startPlay(); },
-  ...trainActs, ...squadActs,
+  ...trainActs, ...squadActs, ...focusActs,
   shape(_, v) { shareTall = v === "1"; refreshSheet(); }, image: exportImage, video: exportVideo
 };
 document.addEventListener("click", e => { const b = e.target.closest("button[data-act]"); if (b && !b.disabled) acts[b.dataset.act]?.(b.dataset.k, b.dataset.v); });
@@ -1057,14 +1064,15 @@ addEventListener("keydown", e => {
   if (/INPUT|TEXTAREA/.test(e.target.tagName) || $("sheet").open || lobbyOpen()) return;
   if ((e.ctrlKey || e.metaKey) && e.code === "KeyZ") { e.preventDefault(); if (!playing) (e.shiftKey ? acts.redo : acts.undo)(); }
   else if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); playing ? togglePlay() : startPlay(); }
-  else if (e.key === "Escape") { if (playing) stopPlay(); else { selected = null; render(); } }
+  else if (e.key === "Escape") { if (playing) stopPlay(); else { selected = null; dropGroup(); render(); } }
+  else if ((e.key === "Delete" || e.key === "Backspace") && picked().length) acts.removeAll();
   else if ((e.key === "Delete" || e.key === "Backspace") && selected && !playing) removeItem(selected);
   else if (e.key === "ArrowLeft") playing ? acts.next() : step < board.steps.length - 1 && acts.go(step + 1);
   else if (e.key === "ArrowRight") playing ? acts.prev() : step && acts.go(step - 1);
 });
 
 /* ---------- קריאות מהאפליקציה ---------- */
-window.appBack = () => { if ($("sheet").open) { closeSheet(); return true; } if (playing) { stopPlay(); return true; } if (selected) { selected = null; render(); return true; } if (gateOpen()) return false; if (lobbyOpen()) { room.includes("/") ? openLobby("all") : openGate(); return true; } if (tool !== "move") acts.tool("move"); else openGate(); return true; };
+window.appBack = () => { if ($("sheet").open) { closeSheet(); return true; } if (playing) { stopPlay(); return true; } if (selected || picked().length || picking()) { selected = null; dropGroup(); render(); return true; } if (gateOpen()) return false; if (lobbyOpen()) { room.includes("/") ? openLobby("all") : openGate(); return true; } if (tool !== "move") acts.tool("move"); else openGate(); return true; };
 window.appInsets = (t, r, b, l) => { for (const [k, v] of Object.entries({ t, r, b, l })) document.documentElement.style.setProperty("--" + k, v + "px"); paint();
   /* המקלדת נפתחה: מביאים את השדה למקום שרואים */
   if (b > 120 && /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) requestAnimationFrame(() => document.activeElement.scrollIntoView({ block: "center" })); };

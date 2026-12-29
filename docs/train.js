@@ -46,9 +46,9 @@ function fitDrill(src, roster) {
     if (!roster.some(m => m.pid)) for (const q of spots) { const id = uid(); swap[q.id] = id; const { pid, name, nick, photo, ...rest } = q; out.push({ ...rest, name: "", id }); }
     free.forEach((m, i) => { const { go, role, ...rest } = m; out.push({ ...rest, x: (3 + i % 11 * 5.4) / L, y: (kind === "home" ? -5.5 - 5 * Math.floor(i / 11) : W + 5.5 + 5 * Math.floor(i / 11)) / W }); });
   }
-  return { ...s, markers: out, marks: s.marks.filter(k => !k.who || swap[k.who]).map(k => ({ ...k, id: uid(), ...(k.who ? { who: swap[k.who] } : {}) })) };
+  return { ...s, markers: out, marks: s.marks.filter(k => !k.who || swap[k.who]).map(k => ({ ...k, id: uid(), ...(k.who ? { who: swap[k.who] } : {}), ...(k.ids ? { ids: k.ids.map(i => swap[i]).filter(Boolean) } : {}) })) };
 }
-const playersOnly = s => ({ note: "", markers: s.markers.filter(m => isPlayer(m)).map(({ go, role, ...m }) => ({ ...m })), marks: [], drill: { name: "", min: 15, area: "", view: s.drill?.view || "own" } });
+const playersOnly = s => ({ note: "", markers: s.markers.filter(m => isPlayer(m)).map(({ go, role, glow, trail, ...m }) => ({ ...m })), marks: [], drill: { name: "", min: 15, area: "", view: s.drill?.view || "own" } });
 const lastTraining = () => boards.filter(b => isTrain(b) && !b.ro).sort((a, b) => (b.plan?.date || "").localeCompare(a.plan?.date || "") || b.updated - a.updated)[0];
 function trainStart(k) {
   const old = lastTraining(), b = newBoard("אימון " + new Date().toLocaleDateString("he-IL", { day: "numeric", month: "numeric" }));
@@ -194,5 +194,5 @@ const trainActs = {
   savePlan() { const v = i => $("t-" + i).value.trim(); board.title = v("title") || "אימון"; board.plan = { topic: v("topic"), date: v("date"), time: v("time"), place: v("place") }; closeSheet(); commit(); },
   cleanDrill() { addDrill(playersOnly(cur())); }, takeDrill(k) { const q = bank[k], s = fitDrill(q.s, cur().markers.filter(isPlayer)); s.drill = { ...(q.s.drill || { name: q.t, view: viewOf(q.b, q.s) }) }; delete s.pace; addDrill(s); },
   drillAnim() { const b = copyBoard(board), s = cur(), v = viewOf(board, s); b.mode = "anim"; b.title = drillName(s, step); b.view = v; b.hold = 0; delete b.plan; const out = new Set(s.markers.filter(m => isPlayer(m) && (m.y < 0 || m.y > 1)).map(m => m.id)); b.steps = chain(s).map(({ drill, ...q }) => clone({ ...q, markers: q.markers.filter(m => !out.has(m.id)) })); closeSheet(); open(b); toast("נפתחה אנימציה נפרדת. האימון לא השתנה"); },
-  planFile: exportPlan, drillFiles: exportDrills, dim() { const k = mark(selected); if (k.dim) delete k.dim; else k.dim = true; commit(); }
+  planFile: exportPlan, drillFiles: exportDrills, dim() { const k = mark(selected), on = !k.dim, set = q => { if (on) q.dim = true; else delete q.dim; }; if (k.kind === "LINK") linkEach(k.id, set); else set(k); commit(); }
 };
