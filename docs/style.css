@@ -354,3 +354,5 @@ dialog .roles button.on{background:#fff;color:#0A2A1F}
   .cards{grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:16px 14px}
   .home .pick{display:flex;align-items:baseline;gap:12px}.home .pick b{font-size:26px;white-space:nowrap}.home .pick small{display:block;font-size:13px;white-space:nowrap}
 }
+.pics.guise{grid-template-columns:repeat(3,1fr);gap:10px}.pics.guise canvas{aspect-ratio:1}.part{font-size:20px;font-weight:400;margin:26px 0 -8px}.hint{margin-top:12px}
+#sheet p.hint{margin-top:20px}
