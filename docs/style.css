@@ -328,3 +328,8 @@ dialog .roles button.on{background:#fff;color:#0A2A1F}
 .me small{display:block}.me small[dir=ltr]{text-align:right}
 .more[hidden],.backp[hidden]{display:none!important}.crew .pface{width:46px;height:46px;font-size:20px}#sheet .crew li{display:flex;align-items:center;gap:12px}#sheet .crew .who .pface{flex:none}.portal .people+#a-msg{color:#FFC9BC;margin-top:14px}
 .people b{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;text-align:center;line-height:1.2;max-width:100%;overflow-wrap:anywhere}
+
+.tops{position:absolute;z-index:3;top:calc(var(--t) + 16px);inset-inline-end:calc(var(--l) + 18px);display:flex;align-items:center;gap:10px}.tops #who{position:static}
+.redo{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(6,31,23,.72);color:#fff}.redo svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.redo.wait svg{animation:redo .9s linear infinite}@keyframes redo{to{transform:rotate(360deg)}}
+.going .home .tops{opacity:0;transition:opacity .25s}@media (prefers-reduced-motion:reduce){.redo.wait svg{animation-duration:3s}}
+@media (max-width:480px){.tops #who.in{padding:5px}.tops #who.in>span:not(.pface){display:none}}

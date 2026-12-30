@@ -577,11 +577,31 @@ function nextMatch() {
 /* דף הכניסה. שתי הנקודות של ה־i הן שני שחקנים, והכדור עובר ביניהן מעל השם */
 const MARK = "M314 -645V0H254V-645H20V-698H548V-645ZM943 0Q910 0 895 -17Q880 -34 878 -63V-81H873Q856 -38 817 -13Q778 12 718 12Q637 12 593 -28Q549 -67 549 -139Q549 -207 598 -247Q646 -287 757 -287H875V-347Q875 -474 744 -474Q693 -474 659 -452Q625 -431 604 -391L568 -421Q589 -466 632 -495Q676 -524 746 -524Q836 -524 884 -479Q932 -434 932 -353V-50H1001V0ZM726 -37Q757 -37 784 -45Q811 -53 832 -68Q852 -82 864 -102Q875 -123 875 -149V-244H755Q678 -244 644 -220Q609 -195 609 -152V-128Q609 -83 641 -60Q673 -37 726 -37ZM1298 12Q1192 12 1134 -58Q1077 -128 1077 -256Q1077 -384 1134 -454Q1192 -524 1298 -524Q1369 -524 1413 -493Q1457 -462 1480 -411L1432 -387Q1414 -429 1382 -451Q1349 -473 1298 -473Q1220 -473 1179 -423Q1138 -373 1138 -292V-220Q1138 -139 1179 -89Q1220 -39 1298 -39Q1351 -39 1387 -62Q1423 -85 1445 -128L1487 -100Q1462 -49 1416 -18Q1369 12 1298 12ZM1702 0Q1671 0 1655 -17Q1639 -34 1639 -63V-462H1550V-512H1608Q1629 -512 1636 -520Q1644 -529 1644 -551V-655H1696V-512H1812V-462H1696V-50H1804V0ZM1949 -512H2006V0H1949ZM2641 -328H2258V0H2198V-698H2258V-381H2641V-698H2701V0H2641ZM3245 0Q3212 0 3197 -17Q3182 -34 3180 -63V-81H3175Q3158 -38 3119 -13Q3080 12 3020 12Q2939 12 2895 -28Q2851 -67 2851 -139Q2851 -207 2900 -247Q2948 -287 3059 -287H3177V-347Q3177 -474 3046 -474Q2995 -474 2961 -452Q2927 -431 2906 -391L2870 -421Q2891 -466 2934 -495Q2978 -524 3048 -524Q3138 -524 3186 -479Q3234 -434 3234 -353V-50H3303V0ZM3028 -37Q3059 -37 3086 -45Q3113 -53 3134 -68Q3154 -82 3166 -102Q3177 -123 3177 -149V-244H3057Q2980 -244 2946 -220Q2911 -195 2911 -152V-128Q2911 -83 2943 -60Q2975 -37 3028 -37ZM3420 -512H3477V0H3420ZM3687 -462H3599V-512H3687V-655Q3687 -694 3706 -717Q3726 -740 3767 -740H3857V-690H3744V-512H3857V-462H3744V0H3687ZM4324 0Q4291 0 4276 -17Q4261 -34 4259 -63V-81H4254Q4237 -38 4198 -13Q4159 12 4099 12Q4018 12 3974 -28Q3930 -67 3930 -139Q3930 -207 3978 -247Q4027 -287 4138 -287H4256V-347Q4256 -474 4125 -474Q4074 -474 4040 -452Q4006 -431 3985 -391L3949 -421Q3970 -466 4014 -495Q4057 -524 4127 -524Q4217 -524 4265 -479Q4313 -434 4313 -353V-50H4382V0ZM4107 -37Q4138 -37 4165 -45Q4192 -53 4212 -68Q4233 -82 4244 -102Q4256 -123 4256 -149V-244H4136Q4059 -244 4024 -220Q3990 -195 3990 -152V-128Q3990 -83 4022 -60Q4054 -37 4107 -37Z", DOTS = [[1977, -692], [3448, -692]], PEAK = [2712, -1430];
 const wordmark = () => `<svg id="mark" viewBox="-20 -1130 4446 1150" role="img" aria-label="TactiHaifa"><path d="${MARK}"/><path class="pass"/>${DOTS.map(([x, y]) => `<circle class="dot" cx="${x}" cy="${y}" r="54"/>`).join("")}<circle class="ball" r="66"/></svg>`;
+/* רענון: מסנכרן, בודק אם יש גרסה חדשה, ואם יש עובר אליה מיד */
+const redoButton = () => `<button class="redo" data-act="refresh" aria-label="רענון" title="רענון"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v5h-5"/><path d="M19.4 10A8 8 0 1 0 20 13.500"/></svg></button>`;
+let redoing = false;
+async function newVersion() {
+  const r = await Promise.resolve().then(() => navigator.serviceWorker?.getRegistration()).catch(() => null); if (!r) return false;
+  try { await r.update(); } catch { return null; }
+  const w = r.installing || r.waiting; if (!w) return false;
+  return new Promise(ok => { const t = setTimeout(() => ok(null), 40000), see = () => { if (w.state === "activated" || w.state === "redundant") { clearTimeout(t); ok(w.state === "activated" || null); } }; w.addEventListener("statechange", see); see(); });
+}
+async function refreshAll() {
+  if (redoing) return; redoing = true;
+  const spin = on => document.querySelectorAll(".redo").forEach(b => { b.classList.toggle("wait", on); b.setAttribute("aria-busy", on); }), t = setInterval(() => spin(true), 300); spin(true);
+  try {
+    const door = !!$("door"), live = cloud.session && !cloud.session.expired;
+    if (live && door) await loadCrew().catch(() => {}); else if (live) await sync(true);
+    const v = await newVersion(); if (v) return toast("נכנסת גרסה חדשה");
+    if (navigator.onLine === false || v === null || live && !door && cloud.state !== "ok") return toast(live && !door && cloud.state !== "ok" ? cloudLine() : "אין חיבור כרגע. נסו שוב עוד מעט");
+    if (live && !door && gateOpen() && !$("sheet").open) openGate(); toast("הכול מעודכן");
+  } finally { clearInterval(t); spin(false); redoing = false; }
+}
 function openLogin() {
   if ($("door")) return;
   stopPlay(); closeSheet(); place(true); document.body.classList.add("gate"); document.body.classList.remove("going");
   const d = raw.get("v3_door") || {}, logo = [d.crest, store.get("v3_crest")].find(c => /^data:image\/png;base64,[\w+/=]+$/.test(c || "")) || "", need = showroom ? "disabled" : "required", list = !showroom && cloud.session && !cloud.session.expired;
-  $("lobby").innerHTML = `<div class="gatein portal" id="door"><canvas id="field"></canvas><div class="shade"></div>
+  $("lobby").innerHTML = `<div class="gatein portal" id="door"><canvas id="field"></canvas><div class="shade"></div><div class="tops">${redoButton()}</div>
     <div class="stack">${logo ? `<img class="badge" src="${logo}" alt="סמל המועדון">` : ""}<h1>${wordmark()}</h1><p class="club">${esc([d.club || prefs.club, d.team || prefs.team].filter(Boolean).join(", "))}</p>
       ${list ? crewDoor() : `<form data-act="signIn" id="login">
         <div class="bar"><label><span>אימייל</span><input type="email" id="a-email" inputmode="email" autocapitalize="off" autocomplete="username" dir="ltr" ${need} value="${esc(cloud.session?.user.email || d.email || "")}"></label>
@@ -616,7 +636,7 @@ function openGate() {
   const pick = (k, t, info) => `<button class="pick" data-act="enter" data-k="${k}"><b>${t}</b><small>${info}</small></button>`;
   const line = (act, k, i, t, info) => `<button class="way" data-act="${act}" data-k="${esc(k)}">${icon(i)}<b>${t}</b><small>${esc(info)}</small></button>`;
   $("lobby").innerHTML = `<div class="gatein home"><canvas id="field"></canvas><div class="shade"></div>
-    <button id="who" data-act="account" class="${cloud.session ? "in" : ""}">${cloud.session ? `<span class="pface">${faceOf(prefs.me)}</span><span><b>${esc(prefs.me?.name || "המשתמש שלי")}</b><small data-cloud>${esc(cloudLine())}</small></span>` : `${icon("user")}<b>התחברות</b>`}</button>
+    <div class="tops"><button id="who" data-act="account" class="${cloud.session ? "in" : ""}">${cloud.session ? `<span class="pface">${faceOf(prefs.me)}</span><span><b>${esc(prefs.me?.name || "המשתמש שלי")}</b><small data-cloud>${esc(cloudLine())}</small></span>` : `${icon("user")}<b>התחברות</b>`}</button>${redoButton()}</div>
     <div class="gmain"><div class="brand"><button id="crest" class="${crest ? "has" : ""}" data-act="club" aria-label="סמל ושם המועדון">${crest ? `<img src="${crest.src}" alt="סמל המועדון">` : icon("plus")}</button><button id="clubname" data-act="club"><h1>${esc(prefs.club)}</h1><span>${esc(prefs.team || "TactiHaifa")}</span></button></div>
       <div class="picks">${pick("train", "אימונים", "תרגילים, קבוצות ודף להדפסה")}${pick("anim", "אנימציה", "מהלך שזז, שלב אחרי שלב")}${pick("set", "נייחים", "קרנות, חופשיות ופנדל")}${pick("still", "תמונה טקטית", "מגרש אחד, בלי תנועה")}</div>
       <button class="resume" data-act="resume"><b>המשך</b><span>${esc(board.title)}</span>${icon("next")}</button>
@@ -1011,6 +1031,7 @@ const acts = {
   },
   photo: () => choosePhoto({ marker: selected }), photoSquad: k => choosePhoto({ squad: squad.find(p => p.id === k) }),
   photoOff() { setPhoto({ marker: selected }, null); if ($("sheet").open) refreshSheet(); },
+  refresh: refreshAll,
   squadImport() { $("pickSquad").value = ""; $("pickSquad").click(); },
   squadExport() {
     const text = JSON.stringify({ type: "tactical-squad", v: 1, team: prefs.team, players: squad.map(p => ({ number: p.number, name: p.name, gk: !!p.gk, ...(p.nick ? { nick: p.nick } : {}), ...(photos[p.photo] ? { photo: photos[p.photo] } : {}) })) });
