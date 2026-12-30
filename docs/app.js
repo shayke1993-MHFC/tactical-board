@@ -511,7 +511,7 @@ function demo(c) {
   if (k === "area") { drawBoard(x, w, h, board, cur(), { look: prefs.look, token: prefs.token, names: false, vertical: !!board.set || v === "own", view: v === "box" ? "half" : v, cam: v === "box" ? { z: 1.65, x: .9, y: .5 } : null, big: sizeNow() }); return; }
   if (k === "guise") {
     const p = squad.find(p => photoOfId(p.photo)), was = photoOf, body = v === "body" || v === "both", bare = v === "face"; x.fillStyle = "#22603F"; x.fillRect(0, 0, w, h); photoOf = m => prefs.photos ? p ? photoOfId(p.photo) : someone() : null;
-    try { wearing(v, () => drawMarker(x, { tilt: false, at: () => [0, 0], spot: () => ({ x: w / 2, y: h * (body ? .62 : bare ? .56 : .5), r: h * (body ? .225 : bare ? .25 : .27), ground: 0 }) }, { id: "d", kind: "home", number: p?.number || "10", name: "" }, board, LOOKS.grass, { token: prefs.token })); } finally { photoOf = was; } return;
+    try { wearing(v, () => drawMarker(x, { tilt: false, at: () => [0, 0], spot: () => ({ x: w / 2, y: h * (body ? .65 : bare ? .56 : .5), r: h * (body ? .212 : bare ? .25 : .27), ground: 0 }) }, { id: "d", kind: "home", number: p?.number || "10", name: "" }, board, LOOKS.grass, { token: prefs.token })); } finally { photoOf = was; } return;
   }
   if (k === "token") { x.fillStyle = "#22603F"; x.fillRect(0, 0, w, h); ["home", "away"].forEach((t, i) => drawMarker(x, { tilt: false, spot: () => ({ x: w * (.3 + i * .4), y: h * .48, r: h * .23, ground: 0 }) }, { id: "d", kind: t, number: i ? "9" : "10", name: "" }, board, LOOKS.grass, { token: v })); return; }
   drawBoard(x, w, h, board, cur(), { look: prefs.look, token: prefs.token, tilt: prefs.tilt, view: board.view, names: false, vertical: upright(board), [k === "tilt" ? "tilt" : k]: k === "tilt" ? v === "true" : v });

@@ -82,19 +82,36 @@ const showActs = {
 };
 
 /* ---------- דמות גוף מלא ---------- */
-/* הפנים מהתמונה בסגל, בעיגול במקום הראש המצויר. התמונה עצמה לא משתנה, והגוף נשאר ציור אחיד */
-const heads = new WeakMap();
+/* הראש נגזר מהתמונה שבסגל, והצוואר נכנס לתוך החולצה. התמונה עצמה לא משתנה, והגוף נשאר ציור אחיד.
+   כשהרקע מורכב מדי לגזירה הפנים מופיעות בעיגול. 110 נקודות כאן הן רוחב הראש, 192 קו הסנטר */
+const heads = new WeakMap(), HW = 200, HH = 244;
 function headOf(img) {
   if (heads.has(img)) return heads.get(img);
-  const b = bust(img), side = b.head * 1.5, N = 160, c = document.createElement("canvas"); c.width = c.height = N; const x = c.getContext("2d"), k = N / side;
-  x.imageSmoothingQuality = "high"; x.fillStyle = "#DCE8E1"; x.fillRect(0, 0, N, N); x.drawImage(b.c, N / 2 - b.cx * k, N * .05 - b.top * k, 276 * k, 276 * k);
-  heads.set(img, c); return c;
+  const b = bust(img), whole = sticker(img).whole, cv = () => { const c = document.createElement("canvas"); c.width = HW * 2; c.height = HH * 2; const x = c.getContext("2d", { willReadFrequently: true }); x.scale(2, 2); x.imageSmoothingQuality = "high"; return [c, x]; };
+  const [a, x] = cv(); let k = 110 / b.head, out;
+  /* הצוואר הוא השורה הצרה ביותר מתחת לראש. כשרואים אותו הסנטר נקבע לפיו, ולא לפי גובה השיער */
+  const wide = (() => { const d = b.c.getContext("2d").getImageData(0, 0, 276, 276).data; return y => { let l = -1, r = -1; for (let i = 0; i < 276; i += 2) if (d[(y * 276 + i) * 4 + 3] > 120) { if (l < 0) l = i; r = i; } return r - l; }; })();
+  let neck = 0, thin = 1e9; for (let y = Math.round(b.top + b.head * 1.05); y < Math.min(b.end - 2, b.top + b.head * 2); y += 2) { const w = wide(y); if (w > 0 && w < thin) { thin = w; neck = y; } if (thin < b.head * .9 && w > thin * 1.3) break; }
+  const tall = neck && thin < b.head * .92 ? clamp(neck - b.head * .06 - b.top, b.head * 1.15, b.head * 1.75) : b.head * 1.36; k = Math.min(k, 176 / tall); const lift = 192 - tall * k;
+  if (whole) {
+    x.drawImage(whole, HW / 2 - b.cx * k, lift - b.top * k, 276 * k, 276 * k);
+    const m = cv(), y = m[1]; y.beginPath(); y.moveTo(18, 0); y.lineTo(182, 0); y.lineTo(178, 124); y.bezierCurveTo(172, 168, 150, 190, 128, 197); y.lineTo(128, HH); y.lineTo(72, HH); y.lineTo(72, 197); y.bezierCurveTo(50, 190, 28, 168, 22, 124); y.closePath(); y.fill();
+    x.globalCompositeOperation = "destination-in"; x.drawImage(m[0], 0, 0, HW, HH);
+    const t = cv(), z = t[1]; z.drawImage(a, 0, 0, HW, HH); z.globalCompositeOperation = "source-in"; z.fillStyle = "#0A2419"; z.fillRect(0, 0, HW, HH);
+    const o = cv(), q = o[1]; for (let i = 0; i < 20; i++) q.drawImage(t[0], Math.cos(i * Math.PI / 10) * 4.5, Math.sin(i * Math.PI / 10) * 4.5, HW, HH); q.drawImage(a, 0, 0, HW, HH);
+    /* גוון העור מהלחיים, כדי שהידיים והרגליים יתאימו לפנים */
+    const px = [[74, 138], [126, 138], [82, 128], [118, 128], [100, 132]].flatMap(([u, v]) => { const d = x.getImageData(u * 2 - 8, v * 2 - 8, 16, 16).data, l = []; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 240 && d[i] > d[i + 1] && d[i + 1] > d[i + 2] * .9) l.push([d[i], d[i + 1], d[i + 2]]); return l; }).sort((p, q) => p[0] + p[1] + p[2] - q[0] - q[1] - q[2]), mid = px[Math.floor(px.length * .86)];
+    out = { c: o[0], cut: true, skin: px.length > 200 ? `rgb(${mid.join()})` : "" };
+  } else {
+    const N = 160, c = document.createElement("canvas"), y = c.getContext("2d"), f = N / (b.head * 1.5); c.width = c.height = N; y.fillStyle = "#DCE8E1"; y.fillRect(0, 0, N, N); y.imageSmoothingQuality = "high"; y.drawImage(b.c, N / 2 - b.cx * f, N * .05 - b.top * f, 276 * f, 276 * f); out = { c, cut: false, skin: "" };
+  }
+  heads.set(img, out); return out;
 }
 /* דמות מצוירת בצבעי הקבוצה, אחידה לכולם. y=0 הוא כפות הרגליים. mv מגיע מהאנימציה ומזיז רגליים וידיים */
 function drawFigure(c, g, m, team, color, r) {
   const mv = m.mv; let dx = 0, dy = 0, s = 0;
   if (mv) { const a = g.at(m.x, m.y), b = g.at(m.x + mv.dx, m.y + mv.dy), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; dx = (b[0] - a[0]) / l; dy = (b[1] - a[1]) / l; s = Math.sin(mv.d * 1.9) * mv.amp; }
-  const side = Math.abs(dx), skin = "#D9A882", dark = "#1D2A24", edge = "rgba(6,26,17,.62)", second = team.second || "#FFFFFF", shorts = m.gk || m.bib ? dark : team.kit === "plain" || !team.kit ? second : color, sock = color, lean = dx * (mv ? .16 * mv.amp : 0);
+  const img = photoOf(m), pic = img && headOf(img), side = Math.abs(dx), skin = pic?.skin || "#D9A882", dark = "#1D2A24", edge = "rgba(6,26,17,.62)", second = team.second || "#FFFFFF", shorts = m.gk || m.bib ? dark : team.kit === "plain" || !team.kit ? second : color, sock = color, lean = dx * (mv ? .16 * mv.amp : 0);
   const limb = (pts, w, col) => { for (const [q, k] of [[w + .1, edge], [w, col]]) { c.lineWidth = q; c.strokeStyle = k; c.beginPath(); pts.forEach(p => c.lineTo(...p)); c.stroke(); } };
   c.save(); c.scale(r, r); c.lineCap = c.lineJoin = "round";
   const leg = v => { const z = s * v, hx = .17 * v * (1 - side * .5), fx = hx + (mv ? dx * z * .62 : v * .06), up = Math.max(0, -z) * .3 * (mv ? 1 : 0) + (1 - side) * Math.max(0, z) * .3, knee = [(hx + fx) / 2 + dx * .16 * Math.abs(z), -.68 - up * .5], foot = [fx, -.1 - up]; limb([[hx, -1.25], knee], .27, skin); limb([[knee[0], knee[1] + .06], foot], .23, sock); limb([foot, [foot[0] + (dx ? Math.sign(dx) * .16 : v * .08), foot[1] + .03]], .19, dark); };
@@ -103,9 +120,11 @@ function drawFigure(c, g, m, team, color, r) {
   /* מכנסיים, חולצה, צוואר וראש */
   c.beginPath(); c.moveTo(-.4 + lean * .4, -1.55); c.lineTo(.4 + lean * .4, -1.55); c.lineTo(.43, -1.0); c.lineTo(.06, -1.02); c.lineTo(0, -1.2); c.lineTo(-.06, -1.02); c.lineTo(-.43, -1.0); c.closePath(); c.lineWidth = .1; c.strokeStyle = edge; c.stroke(); c.fillStyle = shorts; c.fill();
   const body = () => { c.beginPath(); c.moveTo(-.2 + lean, -2.42); c.quadraticCurveTo(-.52 + lean, -2.38, -.56 + lean, -2.1); c.lineTo(-.42 + lean * .4, -1.42); c.lineTo(.42 + lean * .4, -1.42); c.lineTo(.56 + lean, -2.1); c.quadraticCurveTo(.52 + lean, -2.38, .2 + lean, -2.42); c.closePath(); };
+  if (pic?.cut) { const u = .94 / 110; limb([[lean, -2.38], [lean * 1.05, -2.6]], .34, skin); c.lineWidth = .1; c.strokeStyle = edge; c.save(); c.translate(lean * 1.1, -2.44 - Math.abs(s) * .05); c.rotate(lean * .35); c.imageSmoothingQuality = "high"; c.drawImage(pic.c, -HW / 2 * u, -204 * u, HW * u, HH * u); c.restore(); }
   body(); c.stroke(); c.save(); body(); c.clip(); c.translate(lean, -1.9); kitFill(c, .56, m.gk || m.bib ? {} : team, color); c.restore();
-  limb([[lean, -2.42], [lean, -2.55]], .2, skin); const img = photoOf(m);
-  if (img) { const q = .6, hx = lean * 1.25, hy = -2.98; c.fillStyle = "#fff"; c.beginPath(); c.arc(hx, hy, q + .08, 0, 7); c.lineWidth = .07; c.strokeStyle = edge; c.stroke(); c.fill(); c.save(); c.beginPath(); c.arc(hx, hy, q, 0, 7); c.clip(); c.imageSmoothingQuality = "high"; c.drawImage(headOf(img), hx - q, hy - q, q * 2, q * 2); c.restore(); }
+  if (!pic?.cut) limb([[lean, -2.42], [lean, -2.55]], .2, skin);
+  if (pic?.cut) { /* צווארון */ c.beginPath(); c.moveTo(lean - .2, -2.42); c.quadraticCurveTo(lean, -2.26, lean + .2, -2.42); c.lineWidth = .08; c.strokeStyle = m.gk || m.bib ? edge : second; c.stroke(); }
+  else if (pic) { const q = .6, hx = lean * 1.25, hy = -2.98; c.fillStyle = "#fff"; c.beginPath(); c.arc(hx, hy, q + .08, 0, 7); c.lineWidth = .07; c.strokeStyle = edge; c.stroke(); c.fill(); c.save(); c.beginPath(); c.arc(hx, hy, q, 0, 7); c.clip(); c.imageSmoothingQuality = "high"; c.drawImage(pic.c, hx - q, hy - q, q * 2, q * 2); c.restore(); }
   else { const hx = lean * 1.25, hy = -2.86; c.lineWidth = .1; c.strokeStyle = edge; c.beginPath(); c.arc(hx, hy, .34, 0, 7); c.stroke(); c.fillStyle = skin; c.fill(); c.fillStyle = dark; c.beginPath(); c.arc(hx, hy - .03, .35, Math.PI * 1.02, Math.PI * 1.98); c.quadraticCurveTo(hx + dx * .12, hy - .02, hx - .35, hy - .06); c.fill(); }
   arm(-back);
   if (m.number) { c.textAlign = "center"; c.textBaseline = "alphabetic"; c.direction = "ltr"; c.font = `700 ${m.number.length > 1 ? .66 : .78}px "Plex Hebrew", sans-serif`; c.lineWidth = .2; c.strokeStyle = color; c.strokeText(m.number, lean * .8, -1.64); c.fillStyle = inkOn(color); c.fillText(m.number, lean * .8, -1.64); }
