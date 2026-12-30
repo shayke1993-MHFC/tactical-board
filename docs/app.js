@@ -230,7 +230,7 @@ function renderCtx() {
   /* הכפתורים צפים מעל המגרש, בצד שרחוק ממה שנבחר, כדי שהמגרש לא יזוז תוך כדי גרירה */
   const s = $("stage").getBoundingClientRect(), y = !geo || playing ? 0 : many || k?.kind === "LINK" ? Math.max(0, ...(many ? picked() : linkEnds(k, cur().markers)).map(m => geo.spot(m).y)) : m ? geo.spot(m).y : k ? Math.max(geo.at(k.x1, k.y1)[1], geo.at(k.x2, k.y2)[1]) : 0;
   $("ctx").className = panel ? "panel" : y > s.bottom - 110 - (geo?.r || 0) * 2 ? "up" : ""; $("app").classList.toggle("tooling", panel);
-  if (board.ro) h = b("dupBoard", "copy", "שמירת עותק אצלי"); else if (!h && tool === "move" && board.set) h = b("flip", "swap", "היפוך צד") + b("sizes", "size", "גודל");
+  if (board.ro) h = b("dupBoard", "copy", "שמירת עותק אצלי"); else if (!h && tool === "move" && board.set) { h = b("flip", "swap", "היפוך צד") + b("sizes", "size", "גודל"); $("ctx").classList.add("aside"); }
   $("ctx").innerHTML = h;
   $("ctx").querySelectorAll("canvas").forEach(c => { const n = 34; c.width = c.height = n * 3; const x = c.getContext("2d"); x.scale(3, 3); drawTile(x, n, c.dataset.gear, board, prefs.token); });
 }
