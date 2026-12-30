@@ -121,11 +121,15 @@ function drawFigure(c, g, m, team, color, r) {
   c.beginPath(); c.moveTo(-.4 + lean * .4, -1.55); c.lineTo(.4 + lean * .4, -1.55); c.lineTo(.43, -1.0); c.lineTo(.06, -1.02); c.lineTo(0, -1.2); c.lineTo(-.06, -1.02); c.lineTo(-.43, -1.0); c.closePath(); c.lineWidth = .1; c.strokeStyle = edge; c.stroke(); c.fillStyle = shorts; c.fill();
   const body = () => { c.beginPath(); c.moveTo(-.2 + lean, -2.42); c.quadraticCurveTo(-.52 + lean, -2.38, -.56 + lean, -2.1); c.lineTo(-.42 + lean * .4, -1.42); c.lineTo(.42 + lean * .4, -1.42); c.lineTo(.56 + lean, -2.1); c.quadraticCurveTo(.52 + lean, -2.38, .2 + lean, -2.42); c.closePath(); };
   if (pic?.cut) { const u = .94 / 110; limb([[lean, -2.38], [lean * 1.05, -2.6]], .34, skin); c.lineWidth = .1; c.strokeStyle = edge; c.save(); c.translate(lean * 1.1, -2.44 - Math.abs(s) * .05); c.rotate(lean * .35); c.imageSmoothingQuality = "high"; c.drawImage(pic.c, -HW / 2 * u, -204 * u, HW * u, HH * u); c.restore(); }
-  body(); c.stroke(); c.save(); body(); c.clip(); c.translate(lean, -1.9); kitFill(c, .56, m.gk || m.bib ? {} : team, color); c.restore();
+  body(); c.stroke(); c.save(); body(); c.clip(); c.translate(lean, -1.9); kitFill(c, .56, m.gk || m.bib ? {} : team, color); const g_ = c.createLinearGradient(-.56, 0, .56, 0); g_.addColorStop(0, "rgba(255,255,255,.16)"); g_.addColorStop(.45, "rgba(255,255,255,0)"); g_.addColorStop(1, "rgba(0,20,12,.24)"); c.fillStyle = g_; c.fillRect(-.7, -.7, 1.4, 1.5); c.restore();
   if (!pic?.cut) limb([[lean, -2.42], [lean, -2.55]], .2, skin);
   if (pic?.cut) { /* צווארון */ c.beginPath(); c.moveTo(lean - .2, -2.42); c.quadraticCurveTo(lean, -2.26, lean + .2, -2.42); c.lineWidth = .08; c.strokeStyle = m.gk || m.bib ? edge : second; c.stroke(); }
   else if (pic) { const q = .6, hx = lean * 1.25, hy = -2.98; c.fillStyle = "#fff"; c.beginPath(); c.arc(hx, hy, q + .08, 0, 7); c.lineWidth = .07; c.strokeStyle = edge; c.stroke(); c.fill(); c.save(); c.beginPath(); c.arc(hx, hy, q, 0, 7); c.clip(); c.imageSmoothingQuality = "high"; c.drawImage(pic.c, hx - q, hy - q, q * 2, q * 2); c.restore(); }
-  else { const hx = lean * 1.25, hy = -2.86; c.lineWidth = .1; c.strokeStyle = edge; c.beginPath(); c.arc(hx, hy, .34, 0, 7); c.stroke(); c.fillStyle = skin; c.fill(); c.fillStyle = dark; c.beginPath(); c.arc(hx, hy - .03, .35, Math.PI * 1.02, Math.PI * 1.98); c.quadraticCurveTo(hx + dx * .12, hy - .02, hx - .35, hy - .06); c.fill(); }
+  else { /* ראש מצויר, באותו גודל בערך כמו ראש מתמונה */
+    const hx = lean * 1.25, hy = -2.92, R = .41; c.lineWidth = .1; c.strokeStyle = edge; c.fillStyle = skin;
+    for (const v of [-1, 1]) { c.beginPath(); c.arc(hx + v * R * .98, hy + .06, .1, 0, 7); c.stroke(); c.fill(); }
+    c.beginPath(); c.ellipse(hx, hy, R, R * 1.1, 0, 0, 7); c.stroke(); c.fill();
+    c.fillStyle = dark; c.beginPath(); c.moveTo(hx - R * 1.02, hy + .02); c.bezierCurveTo(hx - R * 1.15, hy - R * 1.45, hx + R * 1.15, hy - R * 1.45, hx + R * 1.02, hy + .02); c.quadraticCurveTo(hx + R * .86, hy - .2, hx + R * .55, hy - .21); c.quadraticCurveTo(hx + dx * .1, hy - .13, hx - R * .55, hy - .21); c.quadraticCurveTo(hx - R * .86, hy - .2, hx - R * 1.02, hy + .02); c.fill(); }
   arm(-back);
   if (m.number) { c.textAlign = "center"; c.textBaseline = "alphabetic"; c.direction = "ltr"; c.font = `700 ${m.number.length > 1 ? .66 : .78}px "Plex Hebrew", sans-serif`; c.lineWidth = .2; c.strokeStyle = color; c.strokeText(m.number, lean * .8, -1.64); c.fillStyle = inkOn(color); c.fillText(m.number, lean * .8, -1.64); }
   c.restore();

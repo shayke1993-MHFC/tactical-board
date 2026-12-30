@@ -356,3 +356,16 @@ dialog .roles button.on{background:#fff;color:#0A2A1F}
 }
 .pics.guise{grid-template-columns:repeat(3,1fr);gap:10px}.pics.guise canvas{aspect-ratio:1}.part{font-size:20px;font-weight:400;margin:26px 0 -8px}.hint{margin-top:12px}
 #sheet p.hint{margin-top:20px}
+/* ---- תפריטים ממוקדים ---- */
+.sq.named{display:grid;justify-items:center;align-content:center;gap:1px;font-size:11px;line-height:1.1}.sq.named svg{width:20px;height:20px}.acts .sq.named{width:44px}
+@media (orientation:landscape) and (min-width:640px) and (min-height:481px){.acts .sq.named{width:auto;padding:0 14px;display:flex;align-items:center;gap:8px;font-size:15px}}
+#sheet .tabs{margin-bottom:4px}.sl.fine{margin:14px 0 4px;color:var(--soft);font-size:14px}
+#ctx>.only{padding:0;width:44px;justify-content:center}#ctx>button svg{flex:none}
+.adds{margin-top:18px;border-top:1px solid rgba(255,255,255,.14)}.adds summary{min-height:52px;display:flex;align-items:center;cursor:pointer;font-size:17px;list-style:none}.adds summary::after{content:"+";margin-inline-start:auto;font-size:24px;font-weight:300}.adds[open] summary::after{content:"−"}.adds summary::-webkit-details-marker{display:none}
+@media (max-width:480px){#ctx:not(.panel){gap:6px;padding:10px 8px}#ctx:not(.panel)>button:not(.only){padding:0 12px;gap:6px;font-size:15px}#ctx>.only{width:42px}}
+@media (orientation:landscape) and (min-width:640px) and (max-height:480px){.acts .sq.named{width:46px;height:44px}#ctx:not(.panel)>.only{padding:0!important;width:38px}}
+.pics.three{grid-template-columns:repeat(3,1fr);gap:12px 10px}.pics.small4{grid-template-columns:repeat(4,1fr);gap:8px}.pics.small4 canvas{border-radius:12px}#sheet .tabs+*{margin-top:18px}
+@media (max-width:480px){#app:has(#ctx>.only) #zoomer{display:none}}
+#sheet .tabs+*{margin-top:18px!important}
+#sheet .mates li{padding:0;display:block}#sheet .mates .who{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;background:none;padding:0;text-align:start;color:inherit;font-size:17px;height:auto}.mates .who>span:nth-child(2){flex:1;min-width:0}.mates small{display:block;color:var(--soft)}.mates em{font-style:normal;font-size:14px;color:var(--soft)}.mates .out em{color:#FFB4A8}.mates .out .ava{filter:grayscale(1);opacity:.7}
+.three3{display:grid!important;grid-template-columns:64px 1fr;gap:12px;margin:16px 0}.three3 label:last-child{grid-column:1/-1}.three3 label{min-width:0}.three3 input{width:100%}
