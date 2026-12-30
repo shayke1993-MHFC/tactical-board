@@ -517,7 +517,7 @@ const menuSheet = () => ["הגדרות", `${board.mode !== "lineup" && !isTrain(
   <h3>סימון החצים</h3>${seg("dash", [["run", "תנועה מקווקו"], ["pass", "מסירה מקווקו"]])}<h3>כיוון המגרש</h3>${seg("orient", [["auto", "אוטומטי"], ["tall", "לאורך"], ["wide", "לרוחב"]])}
   <h3>הלוח הזה</h3>${rows([...(isTrain(board) ? [["plan", "פרטי האימון", "תאריך, נושא וסדר התרגילים", "list"]] : []), ["dupBoard", isTrain(board) ? "שכפול האימון" : "שכפול הלוח", "לגרסה נוספת", "copy"], ["flip", "היפוך צד", isTrain(board) ? "רק התרגיל הזה" : "ימין לשמאל, כולל החצים", "swap"], ...(board.mode === "still" ? [["toAnim", "הפיכה לאנימציה", "מוסיפים שלבים לתמונה הזאת", "play"]] : []), ...(board.mode === "anim" ? [["toStill", "שמירת השלב כתמונה טקטית", "לוח נפרד, בלי אנימציה", "photo"]] : []), ["club", "המועדון שלי", "סמל, שם המועדון והקבוצה", "team"], ["home", "חזרה לשער", "הכול נשמר אוטומטית", "home"]])}`,
   () => $("body").querySelectorAll("canvas[data-demo]").forEach(demo)];
-const boardMenuSheet = id => { const b = boards.find(b => b.id === id); return [b.title, rows([["openBoard", "פתיחה", "", "edit", id], ["dupBoard", "שכפול", "", "copy", id], ["delBoard", "מחיקה", "", "erase", id]])]; };
+const boardMenuSheet = id => { const b = boards.find(b => b.id === id); return [b.title, rows([["openBoard", "פתיחה", "", "edit", id], ["dupBoard", "שכפול", "", "copy", id], ...(cloud.session ? [["shareCrew", "שיתוף עם הצוות", (b.to || []).length ? "משותף עם " + (b.to || []).map(i => callName(crew().find(p => p.id === i))).join(", ") : "", "share", id]] : []), ["delBoard", "מחיקה", "", "erase", id]])]; };
 
 /* ---------- מסך פתיחה ---------- */
 const lobbyOpen = () => document.body.classList.contains("lobby");
@@ -554,7 +554,7 @@ function openFolder(k) {
   const shared = k === "shared", list = shared ? cloud.sharedIn.map(s => readBoard(s.data)) : inFolder(k).sort((a, b) => k === "train" ? (b.plan?.date || "").localeCompare(a.plan?.date || "") || b.updated - a.updated : b.updated - a.updated);
   const info = (b, i) => shared ? `${MODES[kindOf(b)]}, ${cloud.sharedIn[i].from}` : isTrain(b) ? trainInfo(b) + (b.plan?.date ? ", " + dayOf(b.plan.date) : "") : (b.mode === "anim" && !b.set ? steps_(b.steps.length) + ", " : "") + when(b.updated);
   const id = (b, i) => shared ? cloud.sharedIn[i].owner + cloud.sharedIn[i].id : b.id;
-  $("lobby").innerHTML = `<div class="bar2"><button class="sq" data-act="enter" data-k="all" aria-label="חזרה לתיקיות">${icon("prev")}</button><h1>${shared ? "שותפו איתי" : ROOMS[k]}</h1>${list.length > 8 ? `<input type="search" id="find" placeholder="חיפוש לפי שם" aria-label="חיפוש לוח לפי שם" autocomplete="off">` : ""}</div><div class="wrap"><p id="none" hidden>לא נמצא לוח בשם הזה.</p><div class="cards" id="${shared ? "c-shared" : "c-mine"}">${shared ? "" : `<div class="card new"><button data-act="enter" data-k="${k}"><span>${icon("plus")}</span><strong>${{ train: "אימון חדש", anim: "אנימציה חדשה", set: "נייח חדש", still: "תמונה חדשה", lineup: "הרכב חדש" }[k]}</strong></button></div>`}${list.map((b, i) => `<div class="card" data-t="${esc(b.title.toLowerCase())}"><button data-act="${shared ? "openShared" : "openBoard"}" data-k="${esc(id(b, i))}"><canvas></canvas><strong><bdi>${esc(b.title)}</bdi></strong><small>${esc(info(b, i))}</small></button><button class="more" data-act="${shared ? "leaveShare" : "boardMenu"}" data-k="${esc(id(b, i))}" aria-label="${shared ? "הסרת" : "פעולות ללוח"} ${esc(b.title)}">${icon(shared ? "x" : "more")}</button></div>`).join("")}</div><div class="end"></div></div>`;
+  $("lobby").innerHTML = `<div class="bar2"><button class="sq" data-act="enter" data-k="all" aria-label="חזרה לתיקיות">${icon("prev")}</button><h1>${shared ? "שותפו איתי" : ROOMS[k]}</h1>${list.length > 8 ? `<input type="search" id="find" placeholder="חיפוש לפי שם" aria-label="חיפוש לוח לפי שם" autocomplete="off">` : ""}</div><div class="wrap"><p id="none" hidden>לא נמצא לוח בשם הזה.</p><div class="cards" id="${shared ? "c-shared" : "c-mine"}">${shared ? "" : `<div class="card new"><button data-act="enter" data-k="${k}"><span>${icon("plus")}</span><strong>${{ train: "אימון חדש", anim: "אנימציה חדשה", set: "נייח חדש", still: "תמונה חדשה", lineup: "הרכב חדש" }[k]}</strong></button></div>`}${list.map((b, i) => `<div class="card" data-t="${esc(b.title.toLowerCase())}"><button data-act="${shared ? "openShared" : "openBoard"}" data-k="${esc(id(b, i))}"><canvas></canvas><strong><bdi>${esc(b.title)}</bdi></strong><small>${esc(info(b, i))}</small></button><button class="more" ${shared && cloud.sharedIn[i].crew ? "hidden" : ""} data-act="${shared ? "leaveShare" : "boardMenu"}" data-k="${esc(id(b, i))}" aria-label="${shared ? "הסרת" : "פעולות ללוח"} ${esc(b.title)}">${icon(shared ? "x" : "more")}</button></div>`).join("")}</div><div class="end"></div></div>`;
   shots.disconnect(); $("lobby").querySelectorAll(".card canvas").forEach((c, i) => { c._shot = [list[i], isTrain(list[i]) ? 0 : 1]; shots.observe(c); });
   if ($("find")) $("find").oninput = e => { const q = e.target.value.trim().toLowerCase(); let n = 0; $("lobby").querySelectorAll("[data-t]").forEach(c => { c.hidden = !c.dataset.t.includes(q); n += !c.hidden; }); const add = $("lobby").querySelector(".card.new"); if (add) add.hidden = !!q; $("none").hidden = n > 0; };
   $("lobby").scrollTop = 0;
@@ -580,15 +580,15 @@ const wordmark = () => `<svg id="mark" viewBox="-20 -1130 4446 1150" role="img" 
 function openLogin() {
   if ($("door")) return;
   stopPlay(); closeSheet(); place(true); document.body.classList.add("gate"); document.body.classList.remove("going");
-  const d = raw.get("v3_door") || {}, logo = [d.crest, store.get("v3_crest")].find(c => /^data:image\/png;base64,[\w+/=]+$/.test(c || "")) || "", need = showroom ? "disabled" : "required", all = showroom ? [] : people(), one = all.find(p => p.id === doorFor), list = all.length && doorFor === null;
+  const d = raw.get("v3_door") || {}, logo = [d.crest, store.get("v3_crest")].find(c => /^data:image\/png;base64,[\w+/=]+$/.test(c || "")) || "", need = showroom ? "disabled" : "required", list = !showroom && cloud.session && !cloud.session.expired;
   $("lobby").innerHTML = `<div class="gatein portal" id="door"><canvas id="field"></canvas><div class="shade"></div>
     <div class="stack">${logo ? `<img class="badge" src="${logo}" alt="סמל המועדון">` : ""}<h1>${wordmark()}</h1><p class="club">${esc([d.club || prefs.club, d.team || prefs.team].filter(Boolean).join(", "))}</p>
-      ${list ? peopleRow(all) : `${one ? `<div class="onep"><span class="pface">${faceOf(one)}</span><b>${esc(callName(one))}</b></div>` : ""}<form data-act="signIn" id="login">
-        <div class="bar">${one ? `<input type="hidden" id="a-email" value="${esc(one.email)}">` : `<label><span>אימייל</span><input type="email" id="a-email" inputmode="email" autocapitalize="off" autocomplete="username" dir="ltr" ${need} value="${esc(all.length ? "" : cloud.session?.user.email || d.email || "")}"></label>`}
+      ${list ? crewDoor() : `<form data-act="signIn" id="login">
+        <div class="bar"><label><span>אימייל</span><input type="email" id="a-email" inputmode="email" autocapitalize="off" autocomplete="username" dir="ltr" ${need} value="${esc(cloud.session?.user.email || d.email || "")}"></label>
           <label><span>סיסמה</span><input type="password" id="a-pass" autocomplete="current-password" dir="ltr" ${need}><button type="button" id="a-eye" aria-label="הצגת הסיסמה" aria-pressed="false">הצגה</button></label>
           <button class="go">התחברות</button></div>
-        <p id="a-msg" role="alert">${cloud.session?.expired && (!one || one.id === cloud.session.user.id) ? "החיבור פג. התחברו שוב, העבודה שלכם שמורה." : ""}</p>
-        <small>${showroom ? "זו תצוגה בלבד. לוחצים התחברות בלי למלא פרטים." : "אין לך משתמש או ששכחת סיסמה? פנה למנהל הצוות."}</small>${all.length ? `<button type="button" class="backp" data-act="doorBack">חזרה למשתמשים</button>` : ""}</form>`}</div></div>`;
+        <p id="a-msg" role="alert">${cloud.session?.expired ? "החיבור פג. התחברו שוב, העבודה שלכם שמורה." : ""}</p>
+        <small>${showroom ? "זו תצוגה בלבד. לוחצים התחברות בלי למלא פרטים." : "אין לך משתמש או ששכחת סיסמה? פנה למנהל הצוות."}</small></form>`}</div></div>`;
   if ($("a-eye")) $("a-eye").onclick = () => { const p = $("a-pass"), on = p.type === "password"; p.type = on ? "text" : "password"; $("a-eye").textContent = on ? "הסתרה" : "הצגה"; $("a-eye").setAttribute("aria-pressed", on); };
   $("lobby").scrollTop = 0; runDoor(++heroRun);
 }
@@ -616,7 +616,7 @@ function openGate() {
   const pick = (k, t, info) => `<button class="pick" data-act="enter" data-k="${k}"><b>${t}</b><small>${info}</small></button>`;
   const line = (act, k, i, t, info) => `<button class="way" data-act="${act}" data-k="${esc(k)}">${icon(i)}<b>${t}</b><small>${esc(info)}</small></button>`;
   $("lobby").innerHTML = `<div class="gatein home"><canvas id="field"></canvas><div class="shade"></div>
-    <button id="who" data-act="account" class="${cloud.session ? "in" : ""}">${cloud.session ? `<span class="pface">${faceOf({ ...prefs.me, email: cloud.session.user.email })}</span><span><b>${esc(callName({ ...prefs.me, email: cloud.session.user.email }))}</b><small data-cloud>${esc(cloudLine())}</small></span>` : `${icon("user")}<b>התחברות</b>`}</button>
+    <button id="who" data-act="account" class="${cloud.session ? "in" : ""}">${cloud.session ? `<span class="pface">${faceOf(prefs.me)}</span><span><b>${esc(prefs.me?.name || "המשתמש שלי")}</b><small data-cloud>${esc(cloudLine())}</small></span>` : `${icon("user")}<b>התחברות</b>`}</button>
     <div class="gmain"><div class="brand"><button id="crest" class="${crest ? "has" : ""}" data-act="club" aria-label="סמל ושם המועדון">${crest ? `<img src="${crest.src}" alt="סמל המועדון">` : icon("plus")}</button><button id="clubname" data-act="club"><h1>${esc(prefs.club)}</h1><span>${esc(prefs.team || "TactiHaifa")}</span></button></div>
       <div class="picks">${pick("train", "אימונים", "תרגילים, קבוצות ודף להדפסה")}${pick("anim", "אנימציה", "מהלך שזז, שלב אחרי שלב")}${pick("set", "נייחים", "קרנות, חופשיות ופנדל")}${pick("still", "תמונה טקטית", "מגרש אחד, בלי תנועה")}</div>
       <button class="resume" data-act="resume"><b>המשך</b><span>${esc(board.title)}</span>${icon("next")}</button>
@@ -853,7 +853,12 @@ $("pickCrest").addEventListener("change", async e => {
 });
 $("pickSquad").addEventListener("change", async e => {
   try {
-    const data = JSON.parse(await e.target.files[0].text()); if (data.type !== "tactical-squad" || !Array.isArray(data.players)) throw 0;
+    const data = JSON.parse(await e.target.files[0].text());
+    if (data.kind === "tactihaifa-crew" && Array.isArray(data.people)) {
+      if (!cloud.session || !pid) return toast("קודם נכנסים, ואז טוענים את קובץ הצוות");
+      toast("טוען את אנשי הצוות"); try { const n = await crewLoad(data.people); sheet(crewSheet); toast(`${n} אנשי צוות נטענו`); } catch (err) { toast(problem(err)); } return;
+    }
+    if (data.type !== "tactical-squad" || !Array.isArray(data.players)) throw 0;
     let n = 0;
     for (const q of data.players.slice(0, 99)) {
       const name = String(q.name || "").trim().slice(0, 26), number = String(q.number ?? "").replace(/\D/g, "").slice(0, 2); if (!name) continue;
@@ -947,7 +952,7 @@ function applyFormation(name, kind) {
   }
 }
 const eachMarker = (id, f, from = 0) => board.steps.slice(from).forEach(s => s.markers.filter(m => m.id === id).forEach(f));
-const copyBoard = b => { const c = clone(b); delete c.ro; c.id = uid(); c.updated = Date.now(); c.title = (b.title + " (עותק)").slice(0, 60); return c; };
+const copyBoard = b => { const c = clone(b); delete c.ro; delete c.by; delete c.to; c.id = uid(); c.updated = Date.now(); c.title = (b.title + " (עותק)").slice(0, 60); return c; };
 let trashed = null;
 const acts = {
   undo: () => { travel(undo, redo); $("toast").classList.remove("on"); }, redo: () => travel(redo, undo),
