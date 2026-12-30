@@ -8,7 +8,9 @@ const native = window.Android;
 /* האפליקציה של אפל: אותו דף, עם חלון שיתוף, מסך דולק וצבע שורת המצב */
 const ios = window.webkit?.messageHandlers?.app, tell = (act, on) => ios?.postMessage({ act, on }).catch(() => {});
 const base64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(",") + 1)); r.onerror = no; r.readAsDataURL(blob); });
-const store = { get: k => raw.get(space + k), set: (k, v) => leaving || raw.set(space + k, v) };
+/* הסגל, תמונותיו והסמל משותפים לכל מי שנכנס במכשיר לא מחובר */
+const inSpace = k => LOCAL && ["v3_squad", "v3_photos", "v3_crest"].includes(k) ? k : space + k;
+const store = { get: k => raw.get(inSpace(k)), set: (k, v) => leaving || raw.set(inSpace(k), v) };
 const prefs = { look: "grass", orient: "auto", token: "magnet", tilt: false, names: true, photos: true, face: "cut", size: 1, club: "מכבי חיפה", team: "", ghost: true, speed: "normal", plate: false, mine: null, me: null, dash: "run", ...store.get("v3_prefs") };
 let squad = store.get("v3_squad") || [];
 let boards = [];
@@ -23,7 +25,7 @@ let boards = [];
 })();
 /* תמונות שחקנים נשמרות בנפרד מהלוחות, כדי שהלוחות והביטול יישארו קלים */
 const photos = store.get("v3_photos") || {}, faces = {};
-{ const used = new Set([...squad, ...boards.flatMap(b => b.steps.flatMap(s => s.markers))].map(p => p.photo)); for (const id in photos) if (!used.has(id)) delete photos[id]; }
+if (!LOCAL || crew().length < 2) { const used = new Set([...squad, ...boards.flatMap(b => b.steps.flatMap(s => s.markers))].map(p => p.photo)); for (const id in photos) if (!used.has(id)) delete photos[id]; }
 const inSquad = m => m.kind === "home" ? squad.find(p => p.id === m.pid) || (m.name && (squad.find(p => p.number === m.number && p.name === m.name) || (m.pid && squad.find(p => p.name === m.name)))) || null : m.kind === "away" && m.pid ? squad.find(p => p.id === m.pid) || null : null;
 const photoId = m => m.photo || inSquad(m)?.photo || null;
 let crest = null;
@@ -517,7 +519,7 @@ const menuSheet = () => ["הגדרות", `${board.mode !== "lineup" && !isTrain(
   <h3>סימון החצים</h3>${seg("dash", [["run", "תנועה מקווקו"], ["pass", "מסירה מקווקו"]])}<h3>כיוון המגרש</h3>${seg("orient", [["auto", "אוטומטי"], ["tall", "לאורך"], ["wide", "לרוחב"]])}
   <h3>הלוח הזה</h3>${rows([...(isTrain(board) ? [["plan", "פרטי האימון", "תאריך, נושא וסדר התרגילים", "list"]] : []), ["dupBoard", isTrain(board) ? "שכפול האימון" : "שכפול הלוח", "לגרסה נוספת", "copy"], ["flip", "היפוך צד", isTrain(board) ? "רק התרגיל הזה" : "ימין לשמאל, כולל החצים", "swap"], ...(board.mode === "still" ? [["toAnim", "הפיכה לאנימציה", "מוסיפים שלבים לתמונה הזאת", "play"]] : []), ...(board.mode === "anim" ? [["toStill", "שמירת השלב כתמונה טקטית", "לוח נפרד, בלי אנימציה", "photo"]] : []), ["club", "המועדון שלי", "סמל, שם המועדון והקבוצה", "team"], ["home", "חזרה לשער", "הכול נשמר אוטומטית", "home"]])}`,
   () => $("body").querySelectorAll("canvas[data-demo]").forEach(demo)];
-const boardMenuSheet = id => { const b = boards.find(b => b.id === id); return [b.title, rows([["openBoard", "פתיחה", "", "edit", id], ["dupBoard", "שכפול", "", "copy", id], ...(cloud.session ? [["shareCrew", "שיתוף עם הצוות", (b.to || []).length ? "משותף עם " + (b.to || []).map(i => callName(crew().find(p => p.id === i))).join(", ") : "", "share", id]] : []), ["delBoard", "מחיקה", "", "erase", id]])]; };
+const boardMenuSheet = id => { const b = boards.find(b => b.id === id); return [b.title, rows([["openBoard", "פתיחה", "", "edit", id], ["dupBoard", "שכפול", "", "copy", id], ...(cloud.session || LOCAL ? [["shareCrew", "שיתוף עם הצוות", (b.to || []).length ? "משותף עם " + (b.to || []).map(i => callName(crew().find(p => p.id === i))).join(", ") : "", "share", id]] : []), ["delBoard", "מחיקה", "", "erase", id]])]; };
 
 /* ---------- מסך פתיחה ---------- */
 const lobbyOpen = () => document.body.classList.contains("lobby");
@@ -600,7 +602,7 @@ async function refreshAll() {
 function openLogin() {
   if ($("door")) return;
   stopPlay(); closeSheet(); place(true); document.body.classList.add("gate"); document.body.classList.remove("going");
-  const d = raw.get("v3_door") || {}, logo = [d.crest, store.get("v3_crest")].find(c => /^data:image\/png;base64,[\w+/=]+$/.test(c || "")) || "", need = showroom ? "disabled" : "required", list = !showroom && cloud.session && !cloud.session.expired;
+  const d = raw.get("v3_door") || {}, logo = [d.crest, store.get("v3_crest")].find(c => /^data:image\/png;base64,[\w+/=]+$/.test(c || "")) || "", need = "required", list = LOCAL || cloud.session && !cloud.session.expired;
   $("lobby").innerHTML = `<div class="gatein portal" id="door"><canvas id="field"></canvas><div class="shade"></div><div class="tops">${redoButton()}</div>
     <div class="stack">${logo ? `<img class="badge" src="${logo}" alt="סמל המועדון">` : ""}<h1>${wordmark()}</h1><p class="club">${esc([d.club || prefs.club, d.team || prefs.team].filter(Boolean).join(", "))}</p>
       ${list ? crewDoor() : `<form data-act="signIn" id="login">
@@ -608,7 +610,7 @@ function openLogin() {
           <label><span>סיסמה</span><input type="password" id="a-pass" autocomplete="current-password" dir="ltr" ${need}><button type="button" id="a-eye" aria-label="הצגת הסיסמה" aria-pressed="false">הצגה</button></label>
           <button class="go">התחברות</button></div>
         <p id="a-msg" role="alert">${cloud.session?.expired ? "החיבור פג. התחברו שוב, העבודה שלכם שמורה." : ""}</p>
-        <small>${showroom ? "זו תצוגה בלבד. לוחצים התחברות בלי למלא פרטים." : "אין לך משתמש או ששכחת סיסמה? פנה למנהל הצוות."}</small></form>`}</div></div>`;
+        <small>אין לך משתמש או ששכחת סיסמה? פנה למנהל הצוות.</small></form>`}</div></div>`;
   if ($("a-eye")) $("a-eye").onclick = () => { const p = $("a-pass"), on = p.type === "password"; p.type = on ? "text" : "password"; $("a-eye").textContent = on ? "הסתרה" : "הצגה"; $("a-eye").setAttribute("aria-pressed", on); };
   $("lobby").scrollTop = 0; runDoor(++heroRun);
 }
@@ -636,7 +638,7 @@ function openGate() {
   const pick = (k, t, info) => `<button class="pick" data-act="enter" data-k="${k}"><b>${t}</b><small>${info}</small></button>`;
   const line = (act, k, i, t, info) => `<button class="way" data-act="${act}" data-k="${esc(k)}">${icon(i)}<b>${t}</b><small>${esc(info)}</small></button>`;
   $("lobby").innerHTML = `<div class="gatein home"><canvas id="field"></canvas><div class="shade"></div>
-    <div class="tops"><button id="who" data-act="account" class="${cloud.session ? "in" : ""}">${cloud.session ? `<span class="pface">${faceOf(prefs.me)}</span><span><b>${esc(prefs.me?.name || "המשתמש שלי")}</b><small data-cloud>${esc(cloudLine())}</small></span>` : `${icon("user")}<b>התחברות</b>`}</button>${redoButton()}</div>
+    <div class="tops"><button id="who" data-act="account" class="${cloud.session || LOCAL ? "in" : ""}">${cloud.session || LOCAL ? `<span class="pface">${faceOf(prefs.me)}</span><span><b>${esc(prefs.me?.name || "המשתמש שלי")}</b><small data-cloud>${esc(cloudLine())}</small></span>` : `${icon("user")}<b>התחברות</b>`}</button>${redoButton()}</div>
     <div class="gmain"><div class="brand"><button id="crest" class="${crest ? "has" : ""}" data-act="club" aria-label="סמל ושם המועדון">${crest ? `<img src="${crest.src}" alt="סמל המועדון">` : icon("plus")}</button><button id="clubname" data-act="club"><h1>${esc(prefs.club)}</h1><span>${esc(prefs.team || "TactiHaifa")}</span></button></div>
       <div class="picks">${pick("train", "אימונים", "תרגילים, קבוצות ודף להדפסה")}${pick("anim", "אנימציה", "מהלך שזז, שלב אחרי שלב")}${pick("set", "נייחים", "קרנות, חופשיות ופנדל")}${pick("still", "תמונה טקטית", "מגרש אחד, בלי תנועה")}</div>
       <button class="resume" data-act="resume"><b>המשך</b><span>${esc(board.title)}</span>${icon("next")}</button>
@@ -875,8 +877,8 @@ $("pickSquad").addEventListener("change", async e => {
   try {
     const data = JSON.parse(await e.target.files[0].text());
     if (data.kind === "tactihaifa-crew" && Array.isArray(data.people)) {
-      if (!cloud.session || !pid) return toast("קודם נכנסים, ואז טוענים את קובץ הצוות");
-      toast("טוען את אנשי הצוות"); try { const n = await crewLoad(data.people); sheet(crewSheet); toast(`${n} אנשי צוות נטענו`); } catch (err) { toast(problem(err)); } return;
+      if (!cloud.session && !LOCAL || !pid) return toast("קודם נכנסים, ואז טוענים את קובץ הצוות");
+      toast("טוען את אנשי הצוות"); try { const n = await crewLoad(data.people); if (!$("door")) sheet(crewSheet); toast(`${n} אנשי צוות נטענו`); } catch (err) { toast(problem(err)); } return;
     }
     if (data.type !== "tactical-squad" || !Array.isArray(data.players)) throw 0;
     let n = 0;

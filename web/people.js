@@ -2,16 +2,18 @@
 /* כניסה אחת לכל הצוות, ובתוכה משתמש לכל איש צוות: תמונה ושם, בלי סיסמה. לכל אחד הלוחות וההגדרות שלו, ומשתפים בנגיעה.
    כל איש צוות הוא שורה בשרת (me_...), וכל לוח רשום על שמו (by). מי שהיה כאן לפני החלוקה הוא "first" */
 const FACE_OK = /^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/, FIRST = "first";
-const acct = raw.get("cloud_session")?.user?.id || "", pidKey = "v3_pid_" + acct, crewKey = "v3_crew_" + acct;
+/* בלי חיבור לענן האפליקציה עובדת לבד במכשיר: אותם משתמשים בנגיעה, והכול נשמר כאן. דבר מהענן לא נראה עד שמתחברים */
+const LOCAL = !raw.get("cloud_session")?.user?.id && (/^https?:/.test(window.CLOUD?.url || "") || !!window.claude);
+const acct = raw.get("cloud_session")?.user?.id || (LOCAL ? "local" : ""), pidKey = "v3_pid_" + acct, crewKey = "v3_crew_" + acct;
 /* מכשיר שכבר היה בשימוש לפני החלוקה ממשיך כמשתמש הראשון */
-const pid = !acct ? "" : raw.get(pidKey) || (raw.get(`u_${acct}_v3_sync`) ? FIRST : "");
-if (pid && !raw.get(pidKey)) raw.set(pidKey, pid);
-const crew = () => { const l = raw.get(crewKey); return Array.isArray(l) ? l : []; }, others = () => crew().filter(p => p.id !== pid);
+const pid = !acct ? "" : LOCAL ? raw.get(pidKey) || FIRST : raw.get(pidKey) || (raw.get(`u_${acct}_v3_sync`) ? FIRST : "");
+if (pid && !LOCAL && !raw.get(pidKey)) raw.set(pidKey, pid);
+const crew = () => { const l = raw.get(crewKey); return Array.isArray(l) ? l.filter(p => !p.gone) : []; }, others = () => crew().filter(p => p.id !== pid);
 const callName = p => p?.name || "בלי שם";
 /* כשיש כמה אנשי צוות, כל פתיחה של האפליקציה מתחילה בבחירה מי נכנס */
 const inside = { get: () => { try { return sessionStorage.getItem("v3_in"); } catch { return "1"; } }, set: id => { try { id ? sessionStorage.setItem("v3_in", id) : sessionStorage.removeItem("v3_in"); } catch { /* בלי אחסון */ } } };
 let choosing = false;
-const mustPick = () => !pid || choosing || crew().length > 1 && !inside.get();
+const mustPick = () => LOCAL ? choosing || !inside.get() : !pid || choosing || crew().length > 1 && !inside.get();
 const faceOf = p => FACE_OK.test(p?.face || "") ? `<img src="${p.face}" alt="">` : `<i>${esc([...callName(p)][0] || "?")}</i>`;
 /* קו תחתון ב-like הוא "כל תו", ולכן מבריחים אותו. אחרת לוח שהמזהה שלו מתחיל במקרה ב-me נעלם */
 const ROWS = "me%5C_*", byWho = () => pid === FIRST ? `id=not.like.${ROWS}&or=(data->>by.is.null,data->>by.eq.first)` : `data->>by=eq.${enc(pid)}`;
@@ -19,9 +21,44 @@ const ROWS = "me%5C_*", byWho = () => pid === FIRST ? `id=not.like.${ROWS}&or=(d
 /* השורה בנויה גם כלוח תקין וריק, כדי שמכשיר עם גרסה ישנה לא ידרוס אותה */
 const asRow = (id, d) => ({ ...readBoard(JSON.parse(JSON.stringify(newBoard(d.name || "")))), id: "me_" + id, updated: 0, ...d, title: d.name || "" });
 /* ---------- מסך הכניסה ---------- */
-const crewDoor = () => { const l = crew(); return l.length || pid ? `<div class="people">${(l.length ? l : [{ id: pid, name: prefs.me?.name, face: prefs.me?.face }]).map(p => `<button data-act="enterAs" data-k="${esc(p.id)}"><span class="pface">${faceOf(p)}</span><b>${esc(callName(p))}</b></button>`).join("")}<button data-act="crewNew" class="newp"><span class="pface">${icon("plus")}</span><b>הוספה</b></button></div><p id="a-msg" role="alert"></p>` : `<p class="club" id="a-msg" role="alert">טוען את אנשי הצוות</p><button type="button" class="backp" data-act="crewRetry" hidden>ניסיון נוסף</button>`; };
+const localLinks = () => `<div class="doorlinks">${crew().length < 2 ? `<button data-act="squadImport">טעינת קובץ צוות</button>` : ""}${cloud.ready ? `<button data-act="connect">חיבור לענן</button>` : ""}</div>`;
+const crewDoor = () => { const l = crew(); return LOCAL ? `<div class="people">${l.map(p => `<button data-act="enterAs" data-k="${esc(p.id)}"><span class="pface">${faceOf(p)}</span><b>${esc(callName(p))}</b></button>`).join("")}<button data-act="crewNew" class="newp"><span class="pface">${icon("plus")}</span><b>${l.length ? "הוספה" : "יצירת משתמש"}</b></button></div>${localLinks()}` : l.length || pid ? `<div class="people">${(l.length ? l : [{ id: pid, name: prefs.me?.name, face: prefs.me?.face }]).map(p => `<button data-act="enterAs" data-k="${esc(p.id)}"><span class="pface">${faceOf(p)}</span><b>${esc(callName(p))}</b></button>`).join("")}<button data-act="crewNew" class="newp"><span class="pface">${icon("plus")}</span><b>הוספה</b></button></div><p id="a-msg" role="alert"></p>` : `<p class="club" id="a-msg" role="alert">טוען את אנשי הצוות</p><button type="button" class="backp" data-act="crewRetry" hidden>ניסיון נוסף</button>`; };
 const doorAgain = () => { if ($("door") && !$("sheet").open) { $("door").remove(); openLogin(); } };
+/* אנשי הצוות במכשיר לא מחובר */
+const putCrew = l => { l.sort((a, b) => (b.id === FIRST) - (a.id === FIRST) || a.at - b.at); raw.set(crewKey, l); doorAgain(); };
+function localAdd({ name, face = "", me }) {
+  const l = raw.get(crewKey) || [], word = s => String(s).split(" ")[0]; let p = l.find(p => p.name === name) || me && l.find(p => p.id === FIRST && word(p.name) === word(name));
+  if (!p) { if (crew().length >= 12) return false; l.push(p = { id: l.some(p => p.id === FIRST) ? uid() : FIRST, at: Date.now() + l.length }); }
+  Object.assign(p, { name, face: face || p.face || "" }); delete p.gone; putCrew(l); if (p.id === pid) { prefs.me = { ...prefs.me, name, face: p.face }; save(); } return true;
+}
+const localShared = () => others().flatMap(p => (raw.get(spaceFor("", p.id) + "v3_boards") || []).filter(b => b.to?.includes(pid)).map(b => ({ owner: "crew_", crew: p.id, id: b.id, data: b, rev: b.updated, from: callName(p) })));
+function startLocal() {
+  const p = crew().find(p => p.id === pid); if (p) prefs.me = { ...prefs.me, name: p.name, face: p.face };
+  if (pid !== FIRST && !store.get("v3_prefs")) { const f = raw.get("v3_prefs") || {}; if (f.club) prefs.club = f.club; if (f.team) prefs.team = f.team; }
+  cloud.sharedIn = localShared();
+}
+/* בחיבור לענן: כל מי שנוצר במכשיר נמצא לפי השם או נוצר שם, והלוחות שלו עוברים איתו. המקור נמחק רק יחד עם השמירה החדשה */
+async function carry(id) {
+  const l = raw.get("v3_crew_local") || []; if (!LOCAL || !l.length) return;
+  const rows = (await list(`/rest/v1/boards?${mine()}&id=like.${ROWS}&select=id,data,deleted`, "id")).filter(r => !r.deleted), to = {}, word = s => String(s || "").split(" ")[0];
+  for (const p of l) {
+    const first = rows.find(r => r.id === "me_" + FIRST), row = rows.find(r => r.data?.name === p.name) || p.id === FIRST && first && (!first.data?.name || word(first.data.name) === word(p.name)) && first;
+    if (row) { to[p.id] = row.id.slice(3); continue; }
+    const n = to[p.id] = p.id !== FIRST ? p.id : first ? uid() : FIRST, data = asRow(n, { kind: "profile", name: p.name, face: p.face || "", at: n === FIRST ? 0 : p.at, ...(p.gone ? { gone: true } : {}) });
+    await call("/rest/v1/boards", { method: "POST", body: { id: "me_" + n, data } }); rows.push({ id: "me_" + n, data });
+  }
+  const pics = raw.get("v3_photos");
+  for (const p of l) {
+    const src = spaceFor("", p.id), dst = spaceFor(id, to[p.id]), demo = raw.get(src + "v3_demo"), have = raw.get(dst + "v3_boards") || [];
+    const come = (raw.get(src + "v3_boards") || []).filter(b => !(b.id === demo?.id && signature(b) === demo.sig) && !have.some(x => x.id === b.id)).map(b => { const c = { ...b }; delete c.by; delete c.to; if (to[p.id] !== FIRST) c.by = to[p.id]; const t = (b.to || []).map(i => to[i]).filter(Boolean); if (t.length) c.to = t; return c; });
+    if (come.length) { raw.set(dst + "v3_boards", [...have, ...come]); if (pics) raw.set(dst + "v3_photos", { ...pics, ...raw.get(dst + "v3_photos") }); }
+    if (!raw.get(dst + "v3_prefs") && raw.get(src + "v3_prefs")) raw.set(dst + "v3_prefs", raw.get(src + "v3_prefs"));
+    for (const k of ["v3_boards", "v3_demo", "v3_prefs"]) raw.set(src + k, null);
+  }
+  raw.set("v3_pid_" + id, to[pid] || FIRST); raw.set("v3_pid_local", null); raw.set("v3_crew_local", null);
+}
 async function loadCrew() {
+  if (LOCAL) return [];
   const rows = await list(`/rest/v1/boards?${mine()}&id=like.${ROWS}&select=id,data,updated_at,deleted`, "id");
   const l = rows.filter(r => !r.deleted && !r.data?.gone).map(r => ({ id: r.id.slice(3), name: String(r.data?.name || "").slice(0, 20), face: FACE_OK.test(r.data?.face || "") ? r.data.face : "", at: +r.data?.at || 0 })).sort((a, b) => (b.id === FIRST) - (a.id === FIRST) || a.at - b.at);
   if (JSON.stringify(l) !== JSON.stringify(crew())) { raw.set(crewKey, l); doorAgain(); }
@@ -39,6 +76,7 @@ async function enterAs(id) {
 function switchUser() { keepDoor(); flush(); inside.set(null); choosing = true; closeSheet(); openLogin(); loadCrew().catch(() => {}); }
 const crewNewSheet = () => ["איש צוות חדש", `<p>יהיו לו לוחות, אימונים והגדרות משלו. הסגל והזמינות משותפים לכולם. את התמונה הוא מוסיף כשהוא נכנס.</p><form data-act="crewAdd"><div class="f"><label>שם<input type="text" id="c-name" maxlength="20" required></label></div><p id="a-msg" role="alert"></p><button class="go">הוספה</button></form>`];
 async function crewAdd(name) {
+  if (LOCAL) return crew().some(p => p.name === name) ? "כבר יש משתמש בשם הזה" : localAdd({ name }) ? "" : "אפשר עד 12 אנשי צוות";
   const rows = await loadCrew(), same = rows.find(r => r.data?.name === name);
   if (same && !same.data.gone) return "כבר יש איש צוות בשם הזה"; if (crew().length >= 12) return "אפשר עד 12 אנשי צוות";
   const id = same ? same.id.slice(3) : uid(), data = same ? { ...same.data, gone: false } : asRow(id, { kind: "profile", name, face: "", at: Date.now() });
@@ -52,6 +90,7 @@ async function crewLoad(people) {
   let n = 0;
   for (const p of people.slice(0, 12)) {
     const name = String(p?.name || "").trim().slice(0, 20), face = FACE_OK.test(p?.face || "") && p.face.length < 200000 ? p.face : ""; if (!name) continue;
+    if (LOCAL) { if (localAdd({ name, face, me: p.me })) n++; continue; }
     const rows = await loadCrew(), row = p.me ? rows.find(r => r.id === "me_" + FIRST) : rows.find(r => r.data?.name === name);
     if ((row ? row.id.slice(3) : p.me ? FIRST : "") === pid) { prefs.asked = true; setMe({ name, ...(face ? { face } : {}) }); await sync(true); n++; continue; }
     if (row) { const r = await call(`/rest/v1/boards?${mine()}&id=eq.${enc(row.id)}&updated_at=eq.${enc(row.updated_at)}&select=id`, { method: "PATCH", body: { deleted: false, data: { ...row.data, name, title: name, gone: false, ...(face ? { face } : {}) } }, headers: back1 }); if (r[0]) n++; continue; }
@@ -60,7 +99,7 @@ async function crewLoad(people) {
   }
   await loadCrew(); return n;
 }
-async function crewDrop(id) { const r = (await loadCrew()).find(r => r.id === "me_" + id); if (r) await call(`/rest/v1/boards?${mine()}&id=eq.${enc(r.id)}&updated_at=eq.${enc(r.updated_at)}`, { method: "PATCH", body: { data: { ...r.data, gone: true } } }); await loadCrew(); }
+async function crewDrop(id) { if (LOCAL) { const l = raw.get(crewKey) || []; l.find(p => p.id === id).gone = true; return putCrew(l); } const r = (await loadCrew()).find(r => r.id === "me_" + id); if (r) await call(`/rest/v1/boards?${mine()}&id=eq.${enc(r.id)}&updated_at=eq.${enc(r.updated_at)}`, { method: "PATCH", body: { data: { ...r.data, gone: true } } }); await loadCrew(); }
 
 /* ---------- השם, התמונה וההגדרות שלי ---------- */
 const mineRow = () => ({ kind: "profile", name: String(prefs.me?.name || "").slice(0, 20), face: FACE_OK.test(prefs.me?.face || "") ? prefs.me.face : "", set: Object.fromEntries(VIEW.map(k => [k, prefs[k]])) });
@@ -84,9 +123,9 @@ function onlyMine() {
 /* פעם אחת, אחרי שהנתונים ירדו ועוד אין שם או תמונה */
 function askMe() { if (!cloud.session || prefs.asked || prefs.me?.name && prefs.me.face || needLogin() || !gateOpen() || $("sheet").open || working()) return; prefs.asked = true; save(); sheet(meSheet); }
 const smallFace = (img, v) => { const c = document.createElement("canvas"); c.width = c.height = 200; cut(c.getContext("2d"), 200, img, v); return c.toDataURL("image/jpeg", .86); };
-const meSheet = () => ["השם והתמונה שלי", `<p>ככה תופיע במסך הכניסה, בכל המכשירים של הצוות.</p><div class="mybig"><span class="pface">${faceOf(prefs.me)}</span><div><button data-act="mePhoto">${prefs.me?.face ? "החלפת תמונה" : "בחירת תמונה"}</button>${prefs.me?.face ? `<button data-act="meNoPhoto">הסרה</button>` : ""}</div></div>
+const meSheet = () => ["השם והתמונה שלי", `<p>ככה תופיע במסך הכניסה${LOCAL ? "" : ", בכל המכשירים של הצוות"}.</p><div class="mybig"><span class="pface">${faceOf(prefs.me)}</span><div><button data-act="mePhoto">${prefs.me?.face ? "החלפת תמונה" : "בחירת תמונה"}</button>${prefs.me?.face ? `<button data-act="meNoPhoto">הסרה</button>` : ""}</div></div>
   <form data-act="saveMe"><div class="f"><label>שם<input type="text" id="me-name" maxlength="20" placeholder="איך קוראים לך?" value="${esc(prefs.me?.name || "")}"></label></div><button class="go">שמירה</button></form>`];
-const setMe = v => { const t = $("me-name")?.value.trim(); prefs.me = { ...prefs.me, ...(t ? { name: t } : {}), ...v }; save(); syncSoon(400); };
+const setMe = v => { const t = $("me-name")?.value.trim(); prefs.me = { ...prefs.me, ...(t ? { name: t } : {}), ...v }; save(); syncSoon(400); if (LOCAL && prefs.me.name) { const l = raw.get(crewKey) || []; let p = l.find(p => p.id === pid); if (!p) l.push(p = { id: pid, at: 0 }); Object.assign(p, { name: prefs.me.name, face: prefs.me.face || "" }); putCrew(l); } };
 
 /* ---------- שיתוף בין אנשי הצוות ---------- */
 let sharing = null;

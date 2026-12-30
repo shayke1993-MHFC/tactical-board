@@ -9,7 +9,9 @@ if (cloud.ready) { const s = raw.get("cloud_session"); if (s?.user?.id && s.refr
 /* לכל משתמש מרחב אחסון נפרד במכשיר */
 const DATA_KEYS = ["v3_boards", "v3_prefs", "v3_squad", "v3_photos", "v3_crest", "v3_sync", "v3_shared", "v3_demo"];
 const spaceOf = id => id ? `u_${id}_` : "";
-const space = spaceOf(cloud.session?.user.id) && spaceOf(cloud.session.user.id + (pid && pid !== FIRST ? "_p" + pid : ""));
+/* במכשיר לא מחובר המשתמש הראשון יושב במרחב הפתוח, והאחרים לידו */
+const spaceFor = (id, p) => p && p !== FIRST ? spaceOf((id || "local") + "_p" + p) : spaceOf(id);
+const space = cloud.session || LOCAL ? spaceFor(cloud.session?.user.id, pid) : "";
 
 class CloudError extends Error { constructor(kind, status) { super(kind); this.kind = kind; this.status = status; } }
 async function call(path, { method = "GET", body, headers = {}, auth = true, again = true } = {}) {
@@ -40,15 +42,16 @@ function freshToken() {
 
 /* ---------- כניסה ויציאה ---------- */
 /* בלי משתמש לא נכנסים. מי שכבר מחובר נכנס גם בלי רשת. בתצוגה של Claude אין שרת, אז רק רואים את הדף */
-const showroom = !cloud.ready && !!window.claude; let looked = false;
-const needLogin = () => cloud.ready ? !cloud.session || !!cloud.session.expired || mustPick() : showroom && !looked;
+const needLogin = () => LOCAL ? mustPick() : cloud.ready && (!cloud.session || !!cloud.session.expired || mustPick());
 /* מה שדף הכניסה מציג לפני שיודעים מי המשתמש: שם המועדון, הסמל והאימייל האחרון */
 function keepDoor() { if (cloud.session) raw.set("v3_door", { club: prefs.club, team: prefs.team, crest: store.get("v3_crest"), email: cloud.session.user.email }); }
 const guestHas = () => { const b = raw.get("v3_boards") || [], d = raw.get("v3_demo"); return (raw.get("v3_squad") || []).length > 0 || b.some(x => x.id !== d?.id || signature(x) !== d.sig); };
 async function signIn(email, password) {
   const s = await call("/auth/v1/token?grant_type=password", { method: "POST", auth: false, body: { email, password } });
   /* המשתמש החדש נכתב למכשיר ונכנס לתוקף בטעינה מחדש. עד אז הזיכרון נשאר של הקודם */
-  await quiet(); const next = packSession(s); raw.set("cloud_session", next); inside.set(null); raw.set("v3_people", null); await raw.done();
+  await quiet(); const next = packSession(s);
+  if (LOCAL) { cloud.session = next; try { await carry(next.user.id); if (!await raw.done()) throw new CloudError("full"); } catch (e) { cloud.session = null; leaving = false; throw e; } }
+  raw.set("cloud_session", next); inside.set(null); raw.set("v3_people", null); await raw.done();
 }
 /* מה שנשמר במכשיר לפני הכניסה עובר למשתמש, בלי לדרוס כלום. נמחק מהמקום הקודם רק יחד עם השמירה החדשה */
 function absorbGuest() {
@@ -58,7 +61,7 @@ function absorbGuest() {
   if (come.length) boards = [...boards.filter(b => b.id !== own?.id || signature(b) !== own.sig), ...come];
   for (const id in old) photos[id] ||= old[id];
   for (const p of team) { const q = squad.find(q => q.id === p.id || q.name === p.name); if (!q) squad.push(p); else if (!q.photo && p.photo) q.photo = p.photo; }
-  if (!store.get("v3_prefs")) Object.assign(prefs, look); else if (!prefs.team && look.team) prefs.team = look.team;
+  delete look.me; if (!store.get("v3_prefs")) Object.assign(prefs, look); else if (!prefs.team && look.team) prefs.team = look.team;
   sortSquad(); board = boards.find(b => b.id === look.open) || boards.find(b => b.id === board.id) || boards[0]; step = lastStep = 0; last = JSON.stringify(board);
   if (!store.set("v3_photos", photos) || (logo && !store.get("v3_crest") && !store.set("v3_crest", logo))) return false;
   flush(); if (saveFailed) return false;
@@ -92,7 +95,7 @@ const back1 = { Prefer: "return=representation" };
 
 function syncSoon(ms = 2500) { if (!cloud.session) return; clearTimeout(cloud.timer); cloud.timer = setTimeout(() => sync(), ms); }
 function setState(s) { cloud.state = s; if (s === "signed_out" && cloud.session && !cloud.session.expired) { cloud.session.expired = true; raw.set("cloud_session", cloud.session); keepDoor(); if (gateOpen() && !$("sheet").open) setTimeout(openGate); } if (s === "ok") { cloud.at = Date.now(); setTimeout(askMe, 500); } const el = document.querySelector("[data-cloud]"); if (el) el.textContent = cloudLine(); }
-const cloudLine = () => !cloud.session ? "התחברות" : cloud.state === "ok" ? "הכול שמור בענן" : cloud.state === "sync" ? "מסנכרן" : cloud.state === "offline" ? "אין רשת, נשמר במכשיר" : cloud.state === "signed_out" ? "צריך להיכנס מחדש" : cloud.state === "error" ? "הסנכרון נכשל, ננסה שוב" : cloud.session.user.email;
+const cloudLine = () => LOCAL ? "נשמר במכשיר הזה" : !cloud.session ? "התחברות" : cloud.state === "ok" ? "הכול שמור בענן" : cloud.state === "sync" ? "מסנכרן" : cloud.state === "offline" ? "אין רשת, נשמר במכשיר" : cloud.state === "signed_out" ? "צריך להיכנס מחדש" : cloud.state === "error" ? "הסנכרון נכשל, ננסה שוב" : cloud.session.user.email;
 
 async function sync(force) {
   if (!cloud.session || leaving || !pid) return;
@@ -242,11 +245,15 @@ async function unshare(owner, boardId, user) { await call(`/rest/v1/shares?owner
 
 /* ---------- מסכים ---------- */
 const problem = e => ({ offline: "אין חיבור לאינטרנט", signed_out: "צריך להיכנס מחדש" })[e.kind] || "השרת לא ענה כמו שצריך. נסו שוב";
+const connectSheet = () => ["חיבור לענן", `<p>רק אם רוצים שהלוחות, הסגל והזמינות יהיו משותפים לכל מכשירי הצוות. מתחברים פעם אחת, ומה שיש כאן עובר איתכם.</p><form data-act="signIn"><div class="f"><label>אימייל<input type="email" id="a-email" autocomplete="username" dir="ltr" required value="${esc(raw.get("v3_door")?.email || "")}"></label></div><div class="f"><label>סיסמה<input type="password" id="a-pass" autocomplete="current-password" dir="ltr" required></label></div><label class="eye"><input type="checkbox" onchange="document.getElementById('a-pass').type=this.checked?'text':'password'">הצגת הסיסמה</label><p id="a-msg" role="alert"></p><button class="go">התחברות</button></form>`];
+const localSheet = () => ["המשתמש שלי", `<div class="me"><span class="pface">${faceOf(prefs.me)}</span><span><b>${esc(callName(prefs.me))}</b><small>${cloudLine()}</small></span></div>
+  ${rows([["me", "השם והתמונה שלי", "מה שמופיע במסך הכניסה", "photo"], ["switchUser", "החלפת משתמש", "נגיעה בתמונה, בלי סיסמה", "swap"], ["crew", "אנשי הצוות", crew().length > 1 ? crew().map(callName).join(", ") : "הוספה והסרה", "team"], ...(cloud.ready ? [["connect", "חיבור לענן", "כדי לראות את אותם לוחות וסגל בכל המכשירים", "share"]] : [])])}`];
 const accountSheet = () => {
+  if (LOCAL) return localSheet();
   if (!cloud.ready) return ["המשתמש שלי", `<p>${window.claude ? "זו תצוגה לעיצוב ולניסיון, בלי חיבור לענן. ההתחברות עובדת באפליקציה עצמה." : "הכניסה עם משתמש תיפתח אחרי שמחברים את האפליקציה לשרת. עד אז הכול נשמר במכשיר הזה."}</p>`];
   if (!cloud.session || cloud.state === "signed_out") return ["התחברות", `${crest ? `<img class="logo" src="${crest.src}" alt="">` : ""}<p>הלוחות והסגל שלך נשמרים במשתמש ומחכים לך בכל מכשיר.</p><form data-act="signIn"><div class="f"><label>אימייל<input type="email" id="a-email" autocomplete="username" dir="ltr" required value="${esc(cloud.session?.user.email || "")}"></label></div><div class="f"><label>סיסמה<input type="password" id="a-pass" autocomplete="current-password" dir="ltr" required></label></div><label class="eye"><input type="checkbox" id="a-show" onchange="document.getElementById('a-pass').type=this.checked?'text':'password'">הצגת הסיסמה</label><p id="a-msg" role="alert"></p><button class="go">התחברות</button></form><p style="margin-top:14px">אין לך משתמש? מנהל הצוות פותח אותו.</p>`];
   return ["המשתמש שלי", `<div class="me"><span class="pface">${faceOf(prefs.me)}</span><span><b>${esc(callName(prefs.me))}</b><small data-cloud>${esc(cloudLine())}</small></span></div>
-    ${rows([["me", "השם והתמונה שלי", "מה שמופיע במסך הכניסה", "photo"], ["switchUser", "החלפת משתמש", "נגיעה בתמונה, בלי סיסמה", "swap"], ["crew", "אנשי הצוות", crew().length > 1 ? crew().map(callName).join(", ") : "הוספה והסרה", "team"], ["syncNow", "סנכרון עכשיו", "לוחות, סגל, תמונות והגדרות", "turn"], ["passForm", "סיסמת הצוות", "אחת לכולם, צריך אותה רק במכשיר חדש", "edit"], ["signOut", "ניתוק המכשיר", "בכניסה הבאה יצטרכו את סיסמת הצוות", "next"], ["signOutWipe", "ניתוק ומחיקה מהמכשיר", "למכשיר שעוזב את הצוות. העותק בענן נשאר", "erase"]])}
+    ${rows([["me", "השם והתמונה שלי", "מה שמופיע במסך הכניסה", "photo"], ["switchUser", "החלפת משתמש", "נגיעה בתמונה, בלי סיסמה", "swap"], ["crew", "אנשי הצוות", crew().length > 1 ? crew().map(callName).join(", ") : "הוספה והסרה", "team"], ["syncNow", "סנכרון עכשיו", "לוחות, סגל, תמונות והגדרות", "turn"], ["passForm", "סיסמת הצוות", "אחת לכולם, צריך אותה רק במכשיר חדש", "edit"], ["signOut", "ניתוק המכשיר", "הלוחות שבענן יחכו לחיבור הבא", "next"], ["signOutWipe", "ניתוק ומחיקה מהמכשיר", "למכשיר שעוזב את הצוות. העותק בענן נשאר", "erase"]])}
     <h3>תמונות השחקנים בענן</h3><div class="seg"><button data-act="photoCloud" data-k="1" class="${photosOn() ? "on" : ""}">שמורות בענן</button><button data-act="photoCloud" data-k="" class="${photosOn() ? "" : "on"}">רק במכשיר</button></div><p style="margin-top:12px">${teamOn() ? "תמונות הסגל משותפות לכל הצוות. ב\"רק במכשיר\" תמונות חדשות מהמכשיר הזה לא עולות." : "רק המשתמש שלך רואה אותן, גם כשלוח משותף. מעבר ל\"רק במכשיר\" מוחק אותן מהענן."}</p>`];
 };
 const inviteSheet = () => { const out = cloud.sharesOut.filter(s => s.board_id === board.id); return ["שיתוף עם חבר צוות", `<p>מי שמקבל רואה את "${esc(board.title)}" ואת העדכונים שלך, ויכול לשמור עותק משלו. רק לך מותר לערוך.</p>
@@ -257,9 +264,8 @@ async function during(f) { const b = document.querySelector("form .go"); if (b) 
 
 function startCloud() {
   Object.assign(acts, {
-    account: () => { if (showroom) { looked = false; return openGate(); } if (cloud.session?.expired) return openGate(); sheet(accountSheet); }, passForm: () => sheet(() => ["שינוי סיסמה", `<form data-act="savePass"><div class="f"><label>סיסמה חדשה, לפחות 8 תווים<input type="password" id="p-new" minlength="8" autocomplete="new-password" dir="ltr" required></label></div><p id="a-msg" role="alert"></p><button class="go">שמירה</button></form>`]),
+    connect: () => sheet(connectSheet), account: () => { if (cloud.session?.expired) return openGate(); sheet(accountSheet); }, passForm: () => sheet(() => ["שינוי סיסמה", `<form data-act="savePass"><div class="f"><label>סיסמה חדשה, לפחות 8 תווים<input type="password" id="p-new" minlength="8" autocomplete="new-password" dir="ltr" required></label></div><p id="a-msg" role="alert"></p><button class="go">שמירה</button></form>`]),
     signIn: () => during(async () => {
-      if (showroom) { looked = true; return openGate(); }
       try { await signIn($("a-email").value.trim(), $("a-pass").value); location.reload(); }
       catch (e) { say(e.status === 400 || e.status === 401 ? "האימייל או הסיסמה לא נכונים" : problem(e)); }
     }),
@@ -268,12 +274,13 @@ function startCloud() {
     savePass: () => during(async () => { try { await call("/auth/v1/user", { method: "PUT", body: { password: $("p-new").value } }); closeSheet(); toast("הסיסמה הוחלפה"); } catch (e) { say(e.status === 422 || e.status === 400 ? "הסיסמה לא התקבלה. נסו סיסמה ארוכה יותר ושונה מהקודמת" : problem(e)); } }),
     async signOut() { flush(); await signOut(false); },
     async signOutWipe() { flush(); try { await signOut(true); } catch (e) { toast(e.kind === "unsent" ? "לאיש צוות אחר יש כאן לוחות שעוד לא עלו לענן. צריך להיכנס אליו פעם אחת" : "אי אפשר למחוק לפני שהכול מסונכרן. התחברו לאינטרנט ונסו שוב"); } },
-    invitePage: () => { if (cloud.session) acts.shareCrew(); else sheet(accountSheet); },
+    invitePage: () => { if (cloud.session || LOCAL) acts.shareCrew(); else sheet(accountSheet); },
     invite: () => during(async () => { const mail = $("i-email").value.trim(); try { const r = await shareWith(mail); if (r === "ok") { refreshSheet(); toast(`הלוח משותף עם ${mail}`); } else say(r === "self" ? "זה האימייל שלך" : r === "not_found" ? "אין משתמש עם האימייל הזה" : "הלוח עוד לא הסתנכרן. נסו שוב"); } catch (e) { say(problem(e)); } }),
     async uninvite(k) { try { await unshare(cloud.session.user.id, board.id, k); refreshSheet(); toast("השיתוף הופסק"); } catch (e) { toast(problem(e)); } },
     openShared(k) { const s = cloud.sharedIn.find(s => s.owner + s.id === k); if (!s) return; const b = readBoard(s.data); b.ro = { from: s.from, owner: s.owner }; open(b); },
     async leaveShare(k) { const s = cloud.sharedIn.find(s => s.owner + s.id === k); try { await unshare(s.owner, s.id, cloud.session.user.id); openLobby(); } catch (e) { toast(problem(e)); } }
   });
+  if (LOCAL) return startLocal();
   if (!cloud.session) return;
   if (!pid) { if (!cloud.session.expired) firstDoor(); return; }
   if (!mustPick()) inside.set(pid);

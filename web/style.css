@@ -333,3 +333,4 @@ dialog .roles button.on{background:#fff;color:#0A2A1F}
 .redo{width:46px;height:46px;flex:none;border-radius:50%;display:grid;place-items:center;background:rgba(6,31,23,.72);color:#fff}.redo svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.redo.wait svg{animation:redo .9s linear infinite}@keyframes redo{to{transform:rotate(360deg)}}
 .going .home .tops{opacity:0;transition:opacity .25s}@media (prefers-reduced-motion:reduce){.redo.wait svg{animation-duration:3s}}
 @media (max-width:480px){.tops #who.in{padding:5px}.tops #who.in>span:not(.pface){display:none}}
+.doorlinks{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 26px;margin-top:30px}.doorlinks button{min-height:44px;padding:0 6px;color:var(--mist);font-size:16px;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
