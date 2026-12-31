@@ -636,12 +636,14 @@ async function refreshAll() {
     if (live && !door && gateOpen() && !$("sheet").open) openGate(); toast("הכול מעודכן");
   } finally { clearInterval(t); spin(false); redoing = false; }
 }
+const topColor = c => document.querySelector("meta[name=theme-color]")?.setAttribute("content", c);
 function openLogin() {
   if ($("door")) return;
+  topColor("#17573F");
   stopPlay(); closeSheet(); place(true); document.body.classList.add("gate"); document.body.classList.remove("going");
   const d = raw.get("v3_door") || {}, logo = [d.crest, store.get("v3_crest")].find(c => /^data:image\/png;base64,[\w+/=]+$/.test(c || "")) || "", need = "required", list = LOCAL || cloud.session && !cloud.session.expired;
-  $("lobby").innerHTML = `<div class="gatein portal" id="door"><canvas id="field"></canvas><div class="shade"></div><div class="tops">${redoButton()}</div>
-    <div class="stack">${logo ? `<img class="badge" src="${logo}" alt="סמל המועדון">` : ""}<h1>${wordmark()}</h1><p class="club">${esc([d.club || prefs.club, d.team || prefs.team].filter(Boolean).join(", "))}</p>
+  $("lobby").innerHTML = `<div class="gatein portal" id="door"><div class="tops">${redoButton()}</div>
+    <div class="stack">${logo ? `<img class="badge" src="${logo}" alt="סמל המועדון">` : ""}<h1>${wordmark()}</h1><p class="club">${esc(((c, t) => t && t.includes(c) ? t : [c, t].filter(Boolean).join(", "))(d.club || prefs.club || "", d.team || prefs.team || ""))}</p>
       ${list ? crewDoor() : `<form data-act="signIn" id="login">
         <div class="bar"><label><span>אימייל</span><input type="email" id="a-email" inputmode="email" autocapitalize="off" autocomplete="username" dir="ltr" ${need} value="${esc(cloud.session?.user.email || d.email || "")}"></label>
           <label><span>סיסמה</span><input type="password" id="a-pass" autocomplete="current-password" dir="ltr" ${need}><button type="button" id="a-eye" aria-label="הצגת הסיסמה" aria-pressed="false">הצגה</button></label>
@@ -652,14 +654,12 @@ function openLogin() {
   $("lobby").scrollTop = 0; runDoor(++heroRun);
 }
 function runDoor(run) {
-  const still = matchMedia("(prefers-reduced-motion:reduce)").matches, t0 = performance.now(), blank = newBoard(""), svg = $("mark"), pass = svg.querySelector(".pass"), ball = svg.querySelector(".ball"), dots = svg.querySelectorAll(".dot");
-  const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], smooth = u => u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2; let was = "";
+  const still = matchMedia("(prefers-reduced-motion:reduce)").matches, t0 = performance.now(), svg = $("mark"), pass = svg.querySelector(".pass"), ball = svg.querySelector(".ball"), dots = svg.querySelectorAll(".dot");
+  const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], smooth = u => u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
   /* כמה מהקשת כבר עבר הכדור, מ־from אל to */
   const fly = (from, to, u, fade) => { const c = mix(from, PEAK, u), at = mix(c, mix(PEAK, to, u), u); pass.setAttribute("d", `M${from}Q${c} ${at}`); pass.style.opacity = fade; ball.setAttribute("cx", at[0]); ball.setAttribute("cy", at[1]); };
   const frame = now => {
     if (run !== heroRun || !$("door")) return;
-    const f = $("field"), w = f.clientWidth, h = f.clientHeight, key = w + "x" + h, d = Math.min(1.5, devicePixelRatio || 1);
-    if (was !== key) { was = key; f.width = Math.round(w * d); f.height = Math.round(h * d); const x = f.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); const wide = w > h; drawBoard(x, w, h, blank, blank.steps[0], { look: "night", tilt: true, view: "full", vertical: !wide, inset: wide ? { t: h * .1, l: 0, r: 0, b: -h * .16 } : { t: h * .16, l: -w * .3, r: -w * .3, b: -h * .06 } }); }
     if (still) return fly(DOTS[0], DOTS[1], 1, .9);
     const t = (now - t0 - 500) % 5200, side = t > 2600 ? 1 : 0, q = Math.max(0, t - side * 2600), u = clamp(q / 1250, 0, 1);
     fly(DOTS[side], DOTS[1 - side], smooth(u), 1 - clamp((q - 1350) / 700, 0, 1));
@@ -670,6 +670,7 @@ function runDoor(run) {
 }
 function openGate() {
   if (needLogin()) return openLogin();
+  topColor("#0B100E");
   stopPlay(); closeSheet(); place(true); document.body.classList.add("gate"); document.body.classList.remove("going");
   const n = m => boards.filter(b => kindOf(b) === m).length, game = nextMatch();
   const pick = (k, t, info) => `<button class="pick" data-act="enter" data-k="${k}"><b>${t}</b><small>${info}</small></button>`;
