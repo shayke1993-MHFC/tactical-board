@@ -260,7 +260,7 @@ function renderCtx() {
 function thumb(c, b, s) {
   const w = c.clientWidth || 82, h = c.clientHeight || 58;
   c.width = w * 2; c.height = h * 2; const x = c.getContext("2d"); x.scale(2, 2);
-  const view = viewOf(b, s); drawBoard(x, w, h, b, s, { look: prefs.look, lite: true, names: false, dash: prefs.dash, view, cam: isTrain(b) ? s.drill?.cam : null, roomy: isTrain(b), big: isTrain(b) ? .85 : 1, vertical: !!b.set || view === "own" });
+  const view = viewOf(b, s); drawBoard(x, w, h, b, s, { look: prefs.look, lite: true, names: false, dash: prefs.dash, view, cam: isTrain(b) ? s.drill?.cam : null, roomy: isTrain(b), big: isTrain(b) ? drillBig(s) : 1, vertical: !!b.set || view === "own" });
 }
 function renderStrip() {
   const el = $("strip"), n = board.steps.length;
@@ -600,7 +600,7 @@ function openLobby(to = room) {
   const card = (act, k, title, info, more, v = "") => `<div class="card"><button data-act="${act}" data-k="${esc(k)}" data-v="${v}"><canvas></canvas><strong><bdi>${esc(title)}</bdi></strong><small>${esc(info)}</small></button>${more ? `<button class="more" data-act="boardMenu" data-k="${esc(k)}" aria-label="פעולות ללוח ${esc(title)}">${icon("more")}</button>` : ""}</div>`;
   const mine = list.length ? `${to === "all" ? folderCards().html : "<h2>השמורים שלי</h2>"}<p id="none" hidden>לא נמצא לוח בשם הזה.</p><div class="cards" id="c-mine" ${to === "all" ? "hidden" : ""}>${list.map(b => card("openBoard", b.id, b.title, `${to === "all" ? MODES[kindOf(b)] + ", " : b.mode === "anim" ? steps_(b.steps.length) + ", " : ""}${isTrain(b) ? trainInfo(b) + (b.plan?.date ? ", " + dayOf(b.plan.date) : "") : when(b.updated)}`, true)).join("")}</div>` : "";
   const fresh = to === "all" ? "" : to === "set" ? `<h2>נייח חדש</h2><div class="cards" id="c-sets">${SETS.map((p, i) => card("make", "s" + i, p.name, p.info)).join("")}${card("make", "sx", "נייח מאפס", "שליש התקפי וכדור")}</div>` : `<h2>${to === "lineup" ? "הרכב חדש" : to === "train" ? "אימון חדש" : "מתחילים חדש"}</h2><div class="cards" id="c-start">${starts.map(([k, t, i]) => card("make", k, t, i, false, sm)).join("")}</div>`;
-  $("lobby").innerHTML = `<div class="bar2"><button class="backto" data-act="back">${icon("prev")}דף הבית</button><h1>${ROOMS[to]}</h1>${to === "all" ? `<button class="present" data-act="showMany">${icon("screen")}הצגה</button>` : ""}${list.length > 8 ? `<input type="search" id="find" placeholder="חיפוש לפי שם" aria-label="חיפוש לוח לפי שם" autocomplete="off">` : ""}</div><div class="wrap">${fresh}${mine}${to === "anim" ? `<h2>מהלכים מוכנים</h2><div class="cards" id="c-plays">${PLAYS.map((p, i) => card("make", i, p.name, p.info)).join("")}</div>` : ""}<div class="end"></div></div>`;
+  $("lobby").innerHTML = `<div class="bar2"><button class="backto" data-act="back">${icon("prev")}דף הבית</button><h1>${ROOMS[to]}</h1>${to === "all" ? `<button class="present" data-act="showMany">${icon("screen")}הצגה</button>` : to === "train" ? `<button class="present" data-act="lib">${icon("list")}מאגר תרגילים</button>` : ""}${list.length > 8 ? `<input type="search" id="find" placeholder="חיפוש לפי שם" aria-label="חיפוש לוח לפי שם" autocomplete="off">` : ""}</div><div class="wrap">${fresh}${mine}${to === "anim" ? `<h2>מהלכים מוכנים</h2><div class="cards" id="c-plays">${PLAYS.map((p, i) => card("make", i, p.name, p.info)).join("")}</div>` : ""}<div class="end"></div></div>`;
   shots.disconnect(); const fill = (id, bs, i) => $(id)?.querySelectorAll("canvas").forEach((c, j) => { c._shot = [bs[j], i]; shots.observe(c); });
   fill("c-mine", list, 1); if (to === "train") $("c-mine")?.querySelectorAll("canvas").forEach(c => c._shot[1] = 0); if (to === "all") folderCards().all.forEach(([, , l], i) => $("c-folders").children[i].querySelectorAll("canvas").forEach((c, j) => { c._shot = [l[j], isTrain(l[j]) ? 0 : 1]; shots.observe(c); })); if (to === "set") fill("c-sets", [...SETS, { make: blankSet }].map(p => p.make()), 0); else fill("c-start", starts.map(([k]) => starter(k, sm)), 0); if (to === "anim") fill("c-plays", PLAYS.map(p => p.make()), 1);
   if ($("find")) $("find").oninput = e => { const q = e.target.value.trim().toLowerCase(); let n = 0; [...$("c-mine").children].forEach((c, i) => { const on = list[i].title.toLowerCase().includes(q); c.hidden = !on; n += on; }); $("none").hidden = n > 0; if (to === "all") { $("c-folders").hidden = !!q; $("c-mine").hidden = !q; $("none").hidden = !q || n > 0; } $("lobby").scrollTop = $("none").offsetTop > 400 ? $("lobby").scrollTop : 0; };
@@ -621,7 +621,7 @@ const shots = new IntersectionObserver(es => es.forEach(({ target: c, isIntersec
 function shotOf(c, b, i) {
   const w = c.clientWidth, h = c.clientHeight, x = c.getContext("2d"), d = Math.min(2, devicePixelRatio || 1); c.width = w * d; c.height = h * d; x.scale(d, d);
   const s = b.steps[Math.min(i, b.steps.length - 1)], view = viewOf(b, s);
-  drawBoard(x, w, h, b, s, { bare: true, dash: prefs.dash, cam: isTrain(b) ? s.drill?.cam : null, roomy: isTrain(b), look: prefs.look, token: prefs.token, tilt: b.mode !== "still" && !b.set, big: b.mode === "lineup" ? 1.15 : b.set ? .62 : isTrain(b) ? .85 : 1, names: false, view, vertical: !!b.set || view === "own" });
+  drawBoard(x, w, h, b, s, { bare: true, dash: prefs.dash, cam: isTrain(b) ? s.drill?.cam : null, roomy: isTrain(b), look: prefs.look, token: prefs.token, tilt: b.mode !== "still" && !b.set, big: b.mode === "lineup" ? 1.15 : b.set ? .62 : isTrain(b) ? drillBig(s) : 1, names: false, view, vertical: !!b.set || view === "own" });
 }
 
 /* ---------- מסך הפתיחה: העיגול המרכזי ----------
@@ -1148,7 +1148,7 @@ const acts = {
   mine() { const c = k => { const { color, second, kit } = board[k]; return { color, second, kit }; }; prefs.mine = { home: c("home"), away: c("away"), hold: board.hold ?? 1, size: +(sizeNow() / (board.view === "full" ? 1 : .85)).toFixed(2), xi: board.steps[0].markers.filter(m => m.kind === "home" && inSquad(m)).map(m => ({ pid: inSquad(m).id, x: +m.x.toFixed(3), y: +m.y.toFixed(3), gk: !!m.gk })) }; save(); refreshSheet(); toast("כל לוח חדש ייפתח ככה"); },
   mineOff() { prefs.mine = null; save(); refreshSheet(); toast("לוח חדש ייפתח בסגנון הרגיל"); },
   pace: () => sheet(paceSheet), paceTo(k) { board.pace = +k; commit(); refreshSheet(); }, paceStep(k, v) { if (v === "1") delete board.steps[k].pace; else board.steps[k].pace = +v; commit(); refreshSheet(); }, paceTry() { closeSheet(); step = 0; startPlay(); },
-  ...trainActs, ...squadActs, ...focusActs, ...showActs, ...peopleActs,
+  ...trainActs, ...libActs, ...squadActs, ...focusActs, ...showActs, ...peopleActs,
   shape(_, v) { shareTall = v === "1"; refreshSheet(); }, image: exportImage, video: exportVideo
 };
 document.addEventListener("click", e => { const b = e.target.closest("button[data-act]"); if (b && !b.disabled) acts[b.dataset.act]?.(b.dataset.k, b.dataset.v); });

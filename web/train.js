@@ -10,6 +10,8 @@ function wire(b) {
   return true;
 }
 const viewOf = (b, s) => isTrain(b) ? s.drill?.view || "own" : b.view;
+/* בתרגיל מוגדל השחקנים בתמונה הקטנה לא גדלים עם המגרש, כדי שלא יכסו זה את זה */
+const drillBig = s => .85 / (s.drill?.cam?.z || 1) ** .65;
 const drillName = (s, i) => s.drill?.name || `תרגיל ${i + 1}`;
 const mins = b => b.steps.reduce((n, s) => n + (+s.drill?.min || 0), 0);
 const drills_ = n => n === 1 ? "תרגיל אחד" : n + " תרגילים";
@@ -41,14 +43,14 @@ const DRILLS = [
 function fitDrill(src, roster) {
   const s = clone(src), swap = {}, out = s.markers.filter(m => !isPlayer(m)).map(m => { const id = uid(); swap[m.id] = id; return { ...m, id }; });
   for (const kind of ["home", "away"]) {
-    const spots = s.markers.filter(m => m.kind === kind), free = roster.filter(m => m.kind === kind), put = (m, q) => { spots.splice(spots.indexOf(q), 1); free.splice(free.indexOf(m), 1); swap[q.id] = m.id; const { go, role, ...rest } = m; out.push({ ...rest, x: q.x, y: q.y }); };
-    for (const f of [(m, q) => q.pid && m.pid === q.pid, (m, q) => m.gk && q.gk, (m, q) => m.number === q.number && m.gk === q.gk, (m, q) => !m.gk && !q.gk]) for (const q of [...spots]) { const m = free.find(m => f(m, q)); if (m) put(m, q); }
+    const spots = s.markers.filter(m => m.kind === kind), free = roster.filter(m => m.kind === kind), put = (m, q) => { spots.splice(spots.indexOf(q), 1); free.splice(free.indexOf(m), 1); swap[q.id] = m.id; const { go, role, ...rest } = m; if (rest.lent) { delete rest.bib; delete rest.lent; } if (q.bib && !rest.bib) { rest.bib = q.bib; rest.lent = true; } out.push({ ...rest, x: q.x, y: q.y }); };
+    for (const f of [(m, q) => q.pid && m.pid === q.pid, (m, q) => m.gk && q.gk, (m, q) => m.bib && !m.lent && q.bib, (m, q) => m.number === q.number && m.gk === q.gk, (m, q) => !m.gk && !q.gk]) for (const q of [...spots]) { const m = free.find(m => f(m, q)); if (m) put(m, q); }
     if (!roster.some(m => m.pid)) for (const q of spots) { const id = uid(); swap[q.id] = id; const { pid, name, nick, photo, ...rest } = q; out.push({ ...rest, name: "", id }); }
-    free.forEach((m, i) => { const { go, role, ...rest } = m; out.push({ ...rest, x: (3 + i % 11 * 5.4) / L, y: (kind === "home" ? -5.5 - 5 * Math.floor(i / 11) : W + 5.5 + 5 * Math.floor(i / 11)) / W }); });
+    free.forEach((m, i) => { const { go, role, ...rest } = m; if (rest.lent) { delete rest.bib; delete rest.lent; } out.push({ ...rest, x: (3 + i % 11 * 5.4) / L, y: (kind === "home" ? -5.5 - 5 * Math.floor(i / 11) : W + 5.5 + 5 * Math.floor(i / 11)) / W }); });
   }
   return { ...s, markers: out, marks: s.marks.filter(k => !k.who || swap[k.who]).map(k => ({ ...k, id: uid(), ...(k.who ? { who: swap[k.who] } : {}), ...(k.ids ? { ids: k.ids.map(i => swap[i]).filter(Boolean) } : {}) })) };
 }
-const playersOnly = s => ({ note: "", markers: s.markers.filter(m => isPlayer(m)).map(({ go, role, glow, trail, ...m }) => ({ ...m })), marks: [], drill: { name: "", min: 15, area: "", view: s.drill?.view || "own" } });
+const playersOnly = s => ({ note: "", markers: s.markers.filter(m => isPlayer(m)).map(({ go, role, glow, trail, lent, ...m }) => { if (lent) delete m.bib; return m; }), marks: [], drill: { name: "", min: 15, area: "", view: s.drill?.view || "own" } });
 const lastTraining = () => boards.filter(b => isTrain(b) && !b.ro).sort((a, b) => (b.plan?.date || "").localeCompare(a.plan?.date || "") || b.updated - a.updated)[0];
 function trainStart(k) {
   const old = lastTraining(), b = newBoard("אימון " + new Date().toLocaleDateString("he-IL", { day: "numeric", month: "numeric" }));
@@ -104,7 +106,7 @@ function assign(pid, side) {
   const used = cur().markers.filter(q => isPlayer(q) && (q.y < 0 || q.y > 1)).length, made = { id: uid(), kind, pid: p.id, number: n || p.number || String(next), name: p.name, ...(p.nick ? { nick: p.nick } : {}), ...(side === "joker" ? { bib: JOKER } : {}), gk: !!p.gk, x: (3 + used % 11 * 5.4) / L, y: (kind === "home" ? -5 : W + 5) / W };
   onward(s => s.markers.push({ ...made }));
 }
-const setSide = (id, side) => eachMarker(id, m => { m.kind = side === "away" ? "away" : "home"; if (side === "joker") m.bib = JOKER; else delete m.bib; }, step);
+const setSide = (id, side) => eachMarker(id, m => { m.kind = side === "away" ? "away" : "home"; delete m.lent; if (side === "joker") m.bib = JOKER; else delete m.bib; }, step);
 const sideSheet = () => { const m = marker(selected); return [m.nick || m.name || `שחקן ${m.number}`, `<p>לאיזו קבוצה, מהתרגיל הזה והלאה?</p>${SIDES().map(([k, c]) => `<button class="row" data-act="sideTo" data-k="${k}"><i style="background:${esc(c)}"></i><span>${esc(teamName(k))}${sideOf(m) === k ? "<small>כאן עכשיו</small>" : ""}</span></button>`).join("")}`]; };
 function tradePlaces(id, p) {
   const a = marker(id), b = cur().markers.find(m => isPlayer(m) && inSquad(m) === p), who = m => { const { pid, name, nick, photo, number } = m; return { pid, name, nick, photo, ...(isTrain(board) ? {} : { number }) }; }, A = who(a), B = who(b);
@@ -117,7 +119,7 @@ let calm = false;
 function wireDrill(el, i = step) {
   el.querySelectorAll("[data-d]").forEach(q => q.onchange = () => { const s = board.steps[i], k = q.dataset.d, v = k === "min" ? Math.min(240, +q.value.replace(/\D/g, "") || 0) : q.value.trim(); if (!s) return; if (k === "note") s.note = v; else { s.drill ||= {}; if (v) s.drill[k] = v; else delete s.drill[k]; } calm = el === $("side"); commit(); calm = false; });
 }
-const drillSheet = () => [`תרגיל ${step + 1}`, `${drillFields(cur())}<button class="go" data-act="close">סיום</button><h3>פעולות</h3>${rows([["dupStep", "שכפול התרגיל", "עם הציוד והחצים", "copy"], ...(step ? [["stepBack", "הקדמה במקום אחד", "", "next"]] : []), ...(step < board.steps.length - 1 ? [["stepFwd", "דחייה במקום אחד", "", "prev"]] : []), ["drillAnim", "פתיחה כאנימציה", "לוח נפרד, לפי החצים", "play"], ...(board.steps.length > 1 ? [["delStep", "מחיקת התרגיל", "", "erase"]] : [])])}`, () => wireDrill($("body"))];
+const drillSheet = () => [`תרגיל ${step + 1}`, `${drillFields(cur())}<button class="go" data-act="close">סיום</button>${libOf(cur()) ? libText(libOf(cur())) : ""}<h3>פעולות</h3>${rows([["dupStep", "שכפול התרגיל", "עם הציוד והחצים", "copy"], ...(step ? [["stepBack", "הקדמה במקום אחד", "", "next"]] : []), ...(step < board.steps.length - 1 ? [["stepFwd", "דחייה במקום אחד", "", "prev"]] : []), ["drillAnim", "פתיחה כאנימציה", "לוח נפרד, לפי החצים", "play"], ...(board.steps.length > 1 ? [["delStep", "מחיקת התרגיל", "", "erase"]] : [])])}`, () => wireDrill($("body"))];
 const planSheet = () => { const p = board.plan || {}, gear = gearList(board); return ["האימון", `<form data-act="savePlan"><div class="f"><label>שם<input type="text" id="t-title" maxlength="60" value="${esc(board.title)}"></label></div><div class="f"><label>נושא<input type="text" id="t-topic" maxlength="60" placeholder="למשל: יציאה מלחץ" value="${esc(p.topic || "")}"></label></div><div class="f"><label>תאריך<input type="date" id="t-date" value="${esc(p.date || "")}"></label><label>שעה<input type="time" id="t-time" value="${esc(p.time || "")}"></label></div><div class="f"><label>מגרש<input type="text" id="t-place" maxlength="30" value="${esc(p.place || "")}"></label></div><button class="go">שמירה</button></form>
   <h3>${esc(trainInfo(board))}</h3>${rows(board.steps.map((s, i) => ["toDrill", drillName(s, i), [s.drill?.min ? s.drill.min + " דקות" : "", s.drill?.area].filter(Boolean).join(", "), null, i]))}${gear.length ? `<h3>ציוד להביא</h3><p>${esc(gear.join(", "))}</p>` : ""}`]; };
 /* מאגר: תרגילים מוכנים, תרגילים מאימונים קודמים ולוחות שמורים */
@@ -126,7 +128,7 @@ const bankSheet = () => {
   const mine = boards.filter(b => !b.ro && b.id !== board.id).sort((a, b) => b.updated - a.updated).flatMap(b => isTrain(b) ? b.steps.map((s, i) => ({ t: drillName(s, i), i: b.title, b, s })) : b.mode === "lineup" ? [] : [{ t: b.title, i: MODES[kindOf(b)], b, s: b.steps[0] }]).slice(0, 80);
   bank = [...DRILLS.map(d => { const s = d.make(); return { t: s.drill.name, i: s.drill.area, b: board, s }; }), ...mine];
   const card = (q, i) => `<button data-act="takeDrill" data-k="${i}"><canvas data-bank="${i}"></canvas>${esc(q.t)}<small>${esc(q.i)}</small></button>`;
-  return ["תרגיל נוסף", `${rows([["cleanDrill", "רק השחקנים", "אותם מקומות, בלי ציוד וחצים", "team"], ["dupStep", "המשך מהתרגיל הזה", "הכול עובר, ומשנים מה שצריך", "copy"]])}
+  return ["תרגיל נוסף", `${rows([["lib", "מאגר תרגילים", `${LIB.length} תרגילים עם דגשים למאמן, גם מהעולם`, "list"], ["cleanDrill", "רק השחקנים", "אותם מקומות, בלי ציוד וחצים", "team"], ["dupStep", "המשך מהתרגיל הזה", "הכול עובר, ומשנים מה שצריך", "copy"]])}
   <h3>תרגילים מוכנים</h3><div class="pics four bank">${bank.slice(0, DRILLS.length).map(card).join("")}</div>${mine.length ? `<h3>מהלוחות והאימונים שלי</h3>${mine.length > 8 ? `<input type="search" id="b-find" placeholder="חיפוש לפי שם" aria-label="חיפוש תרגיל" autocomplete="off">` : ""}<div class="pics four bank" id="b-mine">${mine.map((q, i) => card(q, i + DRILLS.length)).join("")}</div>` : ""}<p style="margin-top:14px">השחקנים שלך נכנסים לתרגיל לבד. מי שאין לו מקום מחכה מחוץ לקו.</p>`,
   () => { shots.disconnect(); $("body").querySelectorAll("[data-bank]").forEach(c => { const q = bank[c.dataset.bank]; c._shot = [{ ...q.b, view: viewOf(q.b, q.s), steps: [q.s] }, 0]; shots.observe(c); });
     if ($("b-find")) $("b-find").oninput = e => { const v = e.target.value.trim(); [...$("b-mine").children].forEach((el, i) => el.hidden = !(mine[i].t + " " + mine[i].i).includes(v)); }; }];
@@ -136,7 +138,7 @@ function addDrill(s) {
   board.steps.splice(++step, 0, s); selected = null; tool = "move"; closeSheet(); commit(); showStep();
 }
 const trainSide = () => `<div class="cap"><h2>תרגיל ${step + 1} מתוך ${board.steps.length}</h2></div>${drillFields(cur())}
-  <div class="hist"><button data-act="dupStep">שכפול</button><button data-act="stepBack" ${step ? "" : "disabled"}>הקדמה</button><button data-act="stepFwd" ${step < board.steps.length - 1 ? "" : "disabled"}>דחייה</button><button data-act="delStep" ${board.steps.length > 1 ? "" : "disabled"} style="color:var(--red)">מחיקה</button></div>`;
+  <div class="hist"><button data-act="dupStep">שכפול</button><button data-act="stepBack" ${step ? "" : "disabled"}>הקדמה</button><button data-act="stepFwd" ${step < board.steps.length - 1 ? "" : "disabled"}>דחייה</button><button data-act="delStep" ${board.steps.length > 1 ? "" : "disabled"} style="color:var(--red)">מחיקה</button></div>${libOf(cur()) ? libText(libOf(cur())) : ""}`;
 
 /* ---------- דף אימון להדפסה ---------- */
 function drawPlan(b) {
@@ -156,7 +158,7 @@ function drawPlan(b) {
     const y0 = y, e = document.createElement("canvas"); e.width = IW * 2; e.height = (BH - 24) * 2; const x = e.getContext("2d"); x.scale(2, 2); const view = viewOf(b, s);
     drawBoard(x, IW, BH - 24, b, s, { look: "paper", token: prefs.token, tilt: prefs.tilt, names: true, plate: prefs.plate, dash: prefs.dash, view, cam: s.drill?.cam, vertical: view === "own", roomy: true, big: (b.size || 1) * 1.1, unit: 7.5 });
     c.drawImage(e, M, y0, IW, BH - 24); c.strokeStyle = "#C9D8D0"; c.lineWidth = 2; c.strokeRect(M, y0, IW, BH - 24);
-    const max = all - IW - 34; y = y0 - 8; text(`${i + 1}. ${drillName(s, i)}`, X, 32, 500, "#06281B", max, 2); const sub = [s.drill?.min ? s.drill.min + " דקות" : "", s.drill?.area].filter(Boolean).join(", "); if (sub) text(sub, X, 24, 500, "#1B6B45", max, 2); if (s.note) { y += 8; text(s.note, X, 25, 400, "#1F3A30", max, 7); }
+    const max = all - IW - 34; y = y0 - 8; text(`${i + 1}. ${drillName(s, i)}`, X, 32, 500, "#06281B", max, 2); const sub = [s.drill?.min ? s.drill.min + " דקות" : "", s.drill?.area].filter(Boolean).join(", "); if (sub) text(sub, X, 24, 500, "#1B6B45", max, 2); if (s.note) { y += 8; text(s.note, X, 25, 400, "#1F3A30", max, 7); } if (libOf(s)) { y += 6; for (const t of libOf(s).points) text("– " + t, X, 23, 400, "#3F5B50", max, 2); }
     y = y0 + BH;
   });
   pages.forEach((p, i) => { const q = p.getContext("2d"); q.direction = "rtl"; q.textAlign = "center"; q.font = F(400, 18); q.fillStyle = "#6B8278"; if (pages.length > 1) q.fillText(`${i + 1} מתוך ${pages.length}`, PW / 2, PH - 16); });

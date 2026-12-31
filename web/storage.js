@@ -79,7 +79,7 @@ const raw = (() => {
   };
 })();
 raw.start().catch(e => { console.error(e); return true; }).then(ok => {
-  if (ok) for (const f of ["board.js", "people.js", "cloud.js", "team.js", "train.js", "squad.js", "focus.js", "show.js", "app.js"]) { const s = document.createElement("script"); s.src = f; s.async = false; document.body.append(s); }
+  if (ok) for (const f of ["board.js", "people.js", "cloud.js", "team.js", "train.js", "drills.js", "squad.js", "focus.js", "show.js", "app.js"]) { const s = document.createElement("script"); s.src = f; s.async = false; document.body.append(s); }
   else { const d = document.createElement("div"); d.setAttribute("role", "alert"); d.style.cssText = "position:fixed;inset:0;z-index:99;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;background:#0A2E22;color:#fff;font:400 18px/1.6 'Plex Hebrew',sans-serif";
     d.innerHTML = '<p style="margin:0">לא הצלחתי לפתוח את מה ששמור במכשיר.<br>הנתונים לא נמחקו. סגרו את האפליקציה ופתחו שוב.</p><button style="font:inherit;padding:10px 22px;border:0;border-radius:12px;background:#fff;color:#0A2E22">ניסיון נוסף</button>'; d.querySelector("button").onclick = () => location.reload(); document.body.append(d); }
 });
