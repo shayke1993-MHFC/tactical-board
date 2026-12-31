@@ -11,7 +11,8 @@
 <canvas id="pitch" aria-label="מגרש. גררו שחקנים וציירו מהלכים"></canvas>
 <div id="app">
   <header>
-    <button class="sq" id="home" data-act="home" aria-label="כל הלוחות"><svg><use href="#i-home"/></svg></button>
+    <button id="back" data-act="back"><svg><use href="#i-prev"/></svg>חזרה</button>
+    <button id="home" data-act="home"><svg><use href="#i-house"/></svg>דף הבית</button>
     <button id="name" data-act="rename" aria-label="שינוי שם הלוח"><span id="title"></span><span id="meta"></span></button>
     <div id="score"></div>
     <div class="acts">
@@ -83,6 +84,7 @@
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-3.500-3.500M20 16H6l3.500 3.500"/></symbol>
   <symbol id="i-tilt" viewBox="0 0 24 24"><path d="M7 6h10l4 13H3zM5.200 12.500h13.600M12 6v13"/></symbol>
+  <symbol id="i-house" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8.500a.5.5 0 0 1-.5.5H14v-6h-4v6H4.500a.5.5 0 0 1-.5-.5Z"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="4" width="7" height="7" rx="1.500"/><rect x="4" y="13" width="7" height="7" rx="1.500"/><rect x="13" y="13" width="7" height="7" rx="1.500"/></symbol>
   <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5V4H6a2 2 0 0 0-2 2v10h1"/></symbol>

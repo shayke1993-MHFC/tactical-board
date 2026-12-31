@@ -123,7 +123,7 @@ const planSheet = () => { const p = board.plan || {}, gear = gearList(board); re
 /* מאגר: תרגילים מוכנים, תרגילים מאימונים קודמים ולוחות שמורים */
 let bank = [];
 const bankSheet = () => {
-  const mine = boards.filter(b => !b.ro && b !== board).sort((a, b) => b.updated - a.updated).flatMap(b => isTrain(b) ? b.steps.map((s, i) => ({ t: drillName(s, i), i: b.title, b, s })) : b.mode === "lineup" ? [] : [{ t: b.title, i: MODES[kindOf(b)], b, s: b.steps[0] }]).slice(0, 80);
+  const mine = boards.filter(b => !b.ro && b.id !== board.id).sort((a, b) => b.updated - a.updated).flatMap(b => isTrain(b) ? b.steps.map((s, i) => ({ t: drillName(s, i), i: b.title, b, s })) : b.mode === "lineup" ? [] : [{ t: b.title, i: MODES[kindOf(b)], b, s: b.steps[0] }]).slice(0, 80);
   bank = [...DRILLS.map(d => { const s = d.make(); return { t: s.drill.name, i: s.drill.area, b: board, s }; }), ...mine];
   const card = (q, i) => `<button data-act="takeDrill" data-k="${i}"><canvas data-bank="${i}"></canvas>${esc(q.t)}<small>${esc(q.i)}</small></button>`;
   return ["תרגיל נוסף", `${rows([["cleanDrill", "רק השחקנים", "אותם מקומות, בלי ציוד וחצים", "team"], ["dupStep", "המשך מהתרגיל הזה", "הכול עובר, ומשנים מה שצריך", "copy"]])}

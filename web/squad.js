@@ -34,7 +34,7 @@ const wrongHere = b => dayFor(b) < today() ? [] : [...new Set(b.steps.flatMap(s 
 function warnOut(b) { if (b.ro || !(isTrain(b) || b.mode === "lineup")) return; const l = wrongHere(b); if (l.length) toast(l.length === 1 ? `${l[0].name} משובץ כאן, והוא ${NOT}` : `${l.length} שחקנים כאן לא זמינים: ${l.map(p => p.nick || p.name).slice(0, 3).join(", ")}${l.length > 3 ? " ועוד" : ""}`); }
 /* חלוקה של כל הזמינים: קודם לפי הקבוצה באימון הקודם, ואחר כך לקבוצה הקטנה */
 function assignAll() {
-  const on = k => cur().markers.filter(m => m.kind === k && m.pid && !m.bib).length, keeper = k => cur().markers.some(m => m.kind === k && m.gk && m.pid), prev = boards.filter(b => isTrain(b) && b !== board).sort((a, b) => b.updated - a.updated)[0], half = Math.ceil(squad.filter(p => !outHere(p)).length / 2); let n = 0;
+  const on = k => cur().markers.filter(m => m.kind === k && m.pid && !m.bib).length, keeper = k => cur().markers.some(m => m.kind === k && m.gk && m.pid), prev = boards.filter(b => isTrain(b) && b.id !== board.id).sort((a, b) => b.updated - a.updated)[0], half = Math.ceil(squad.filter(p => !outHere(p)).length / 2); let n = 0;
   for (const p of squad.filter(p => !outHere(p) && !onPitch(p)).sort((a, b) => !!b.gk - !!a.gk)) {
     const was = prev?.steps[0].markers.find(m => m.pid === p.id && !m.bib)?.kind, small = on("home") <= on("away") ? "home" : "away";
     assign(p.id, p.gk ? !keeper("home") ? "home" : !keeper("away") ? "away" : small : was && on(was) < half ? was : small); n++;

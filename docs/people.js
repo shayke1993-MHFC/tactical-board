@@ -135,7 +135,7 @@ const crewShareSheet = () => {
 };
 function shareTo(k) {
   const b = boards.find(b => b.id === sharing) || board, all = others().map(p => p.id), was = b.to || [], now = k === "*" ? all.every(i => was.includes(i)) ? [] : all : was.includes(k) ? was.filter(i => i !== k) : [...was, k];
-  if (now.length) b.to = now; else delete b.to; b.updated = Date.now(); if (b === board) last = JSON.stringify(board); save(); syncSoon(400); refreshSheet();
+  if (now.length) b.to = now; else delete b.to; b.updated = Date.now(); if (b.id === board.id) { if (b.to) board.to = b.to; else delete board.to; last = JSON.stringify(board); } save(); syncSoon(400); refreshSheet();
 }
 async function crewShared() {
   const heads = await list(`/rest/v1/boards?${mine()}&deleted=is.false&data->to=cs.${enc(JSON.stringify([pid]))}&select=id,updated_at`, "id"), out = [];
@@ -150,7 +150,7 @@ const peopleActs = {
   enterAs, switchUser, crewRetry() { say("טוען את אנשי הצוות"); firstDoor(); }, crewNew: () => sheet(crewNewSheet), crew: () => sheet(crewSheet),
   crewAdd: () => during(async () => { const n = $("c-name").value.trim(); if (!n) return; try { const t = await crewAdd(n); if (t) return say(t); if ($("door")) { closeSheet(); doorAgain(); } else sheet(crewSheet); toast(`${n} נוסף לצוות`); } catch (e) { say(problem(e)); } }),
   async crewDrop(k) { const p = crew().find(p => p.id === k); try { await crewDrop(k); refreshSheet(); toast(`${callName(p)} הוסר ממסך הכניסה`); } catch (e) { toast(problem(e)); } },
-  shareCrew(k) { if (!k && isDraft()) { keepBoard(); toast("הלוח נשמר, ועכשיו אפשר לשתף"); } sharing = k || board.id; sheet(crewShareSheet); }, shareTo,
+  shareCrew(k) { if (!k && isDraft()) { after = () => acts.shareCrew(); return sheet(keepSheet, "share"); } sharing = k || board.id; sheet(crewShareSheet); }, shareTo,
   me: () => sheet(meSheet), mePhoto() { setMe({}); choosePhoto({ me: true }); }, meNoPhoto() { setMe({ face: "" }); refreshSheet(); },
   saveMe() { setMe({ name: $("me-name").value.trim() }); closeSheet(); if (gateOpen()) openGate(); toast("נשמר. ככה תופיע במסך הכניסה"); }
 };

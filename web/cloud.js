@@ -62,7 +62,7 @@ function absorbGuest() {
   for (const id in old) photos[id] ||= old[id];
   for (const p of team) { const q = squad.find(q => q.id === p.id || q.name === p.name); if (!q) squad.push(p); else if (!q.photo && p.photo) q.photo = p.photo; }
   delete look.me; if (!store.get("v3_prefs")) Object.assign(prefs, look); else if (!prefs.team && look.team) prefs.team = look.team;
-  sortSquad(); if (!isDraft()) board = boards.find(b => b.id === look.open) || boards.find(b => b.id === board.id) || boards[0]; step = lastStep = 0; last = JSON.stringify(board);
+  sortSquad(); if (!touched()) { board = twin(boards.find(b => b.id === look.open) || boards.find(b => b.id === board.id) || boards[0]); rebase(); } step = lastStep = 0;
   if (!store.set("v3_photos", photos) || (logo && !store.get("v3_crest") && !store.set("v3_crest", logo))) return false;
   flush(); if (saveFailed) return false;
   for (const k of DATA_KEYS) raw.set(k, null);
@@ -152,7 +152,7 @@ async function syncBoards() {
   if (copies) toast("לוח נערך בשני מכשירים. שמרתי את שתי הגרסאות");
   for (const s of send) {
     if (saveTimer) flush();
-    const b = boards.find(b => b.id === s.id), gone = s.gone && !b; if (!b && !gone) continue; if (b && pid !== FIRST && b.by !== pid) { b.by = pid; if (b === board) last = JSON.stringify(board); }
+    const b = boards.find(b => b.id === s.id), gone = s.gone && !b; if (!b && !gone) continue; if (b && pid !== FIRST && b.by !== pid) { b.by = pid; if (b.id === board.id && !board.ro) { board.by = pid; last = JSON.stringify(board); } }
     const sig = gone ? null : signature(b), body = gone ? { deleted: true, data: pid === FIRST ? {} : { by: pid } } : { deleted: false, data: JSON.parse(JSON.stringify(b)) };
     let r;
     if (s.rev) r = await call(`/rest/v1/boards?${mine()}&id=eq.${enc(s.id)}&updated_at=eq.${enc(s.rev)}&select=updated_at`, { method: "PATCH", body, headers: back1 });
@@ -164,13 +164,14 @@ async function syncBoards() {
 function putLocal(b) {
   const i = boards.findIndex(x => x.id === b.id);
   if (i < 0) { boards.push(b); return; }
-  const open = boards[i] === board; boards[i] = b;
-  if (open) { board = b; step = lastStep = Math.min(step, b.steps.length - 1); selected = null; undo = []; redo = []; last = JSON.stringify(b); }
+  const open = b.id === board.id && !board.ro; boards[i] = b;
+  if (open && touched()) clash = true;
+  else if (open) { board = twin(b); rebase(); step = lastStep = Math.min(step, b.steps.length - 1); selected = null; undo = []; redo = []; last = JSON.stringify(b); }
 }
 function dropLocal(id) {
   const i = boards.findIndex(b => b.id === id), gone = boards[i]; boards.splice(i, 1);
   if (!boards.length) { const b = newBoard("לוח חדש"); boards.push(b); store.set("v3_demo", { id: b.id, sig: signature(b) }); }
-  if (gone === board) { board = boards[0]; step = lastStep = 0; selected = null; undo = []; redo = []; last = JSON.stringify(board); }
+  if (gone?.id === board.id && !board.ro && !touched()) { board = twin(boards[0]); rebase(); step = lastStep = 0; selected = null; undo = []; redo = []; last = JSON.stringify(board); }
 }
 function refreshUi() { if ($("sheet").open) return render(); if (gateOpen()) openGate(); else if (lobbyOpen()) openLobby(); else render(); }
 
