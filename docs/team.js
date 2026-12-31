@@ -7,7 +7,7 @@ const sameCard = (a, b) => FIELDS.every(k => (a[k] || "") === (b[k] || ""));
 function wearCard(p, c) { for (const k of FIELDS) if (c[k]) p[k] = c[k]; else if (k === "number") p.number = ""; else if (k === "gk") p.gk = false; else delete p[k]; }
 /* אותו שחקן אצל שני משתמשים מקבל מזהה אחד, גם בלוחות */
 function renameId(from, to) {
-  for (const b of boards) { for (const s of b.steps) for (const m of s.markers) if (m.pid === from) m.pid = to; if (b.bench) b.bench = b.bench.map(i => i === from ? to : i); }
+  for (const b of everyBoard()) { for (const s of b.steps) for (const m of s.markers) if (m.pid === from) m.pid = to; if (b.bench) b.bench = b.bench.map(i => i === from ? to : i); }
   for (const x of prefs.mine?.xi || []) if (x.pid === from) x.pid = to; squad.find(p => p.id === from).id = to; undo = []; redo = []; last = JSON.stringify(board);
 }
 async function syncTeam() {

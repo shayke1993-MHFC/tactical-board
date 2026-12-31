@@ -7,7 +7,7 @@ const cloud = {
 cloud.ready = /^https?:\/\/.+/.test(cloud.url) && !!cloud.key && !/^sb_secret_/.test(cloud.key);
 if (cloud.ready) { const s = raw.get("cloud_session"); if (s?.user?.id && s.refresh_token) cloud.session = s; }
 /* לכל משתמש מרחב אחסון נפרד במכשיר */
-const DATA_KEYS = ["v3_boards", "v3_prefs", "v3_squad", "v3_photos", "v3_crest", "v3_sync", "v3_shared", "v3_demo"];
+const DATA_KEYS = ["v3_boards", "v3_prefs", "v3_squad", "v3_photos", "v3_crest", "v3_sync", "v3_shared", "v3_demo", "v3_draft"];
 const spaceOf = id => id ? `u_${id}_` : "";
 /* במכשיר לא מחובר המשתמש הראשון יושב במרחב הפתוח, והאחרים לידו */
 const spaceFor = (id, p) => p && p !== FIRST ? spaceOf((id || "local") + "_p" + p) : spaceOf(id);
@@ -57,19 +57,19 @@ async function signIn(email, password) {
 function absorbGuest() {
   if (!cloud.session || !pid || !guestHas()) return false;
   const old = { ...raw.get("v3_photos") }, team = raw.get("v3_squad") || [], look = raw.get("v3_prefs") || {}, demo = raw.get("v3_demo"), own = store.get("v3_demo"), logo = raw.get("v3_crest");
-  const come = (raw.get("v3_boards") || []).filter(b => b.id !== demo?.id || signature(b) !== demo.sig).map(readBoard).filter(b => !boards.some(x => x.id === b.id));
+  const come = [raw.get("v3_draft"), ...(raw.get("v3_boards") || [])].filter(Boolean).filter(b => b.id !== demo?.id || signature(b) !== demo.sig).map(readBoard).filter(b => !boards.some(x => x.id === b.id));
   if (come.length) boards = [...boards.filter(b => b.id !== own?.id || signature(b) !== own.sig), ...come];
   for (const id in old) photos[id] ||= old[id];
   for (const p of team) { const q = squad.find(q => q.id === p.id || q.name === p.name); if (!q) squad.push(p); else if (!q.photo && p.photo) q.photo = p.photo; }
   delete look.me; if (!store.get("v3_prefs")) Object.assign(prefs, look); else if (!prefs.team && look.team) prefs.team = look.team;
-  sortSquad(); board = boards.find(b => b.id === look.open) || boards.find(b => b.id === board.id) || boards[0]; step = lastStep = 0; last = JSON.stringify(board);
+  sortSquad(); if (!isDraft()) board = boards.find(b => b.id === look.open) || boards.find(b => b.id === board.id) || boards[0]; step = lastStep = 0; last = JSON.stringify(board);
   if (!store.set("v3_photos", photos) || (logo && !store.get("v3_crest") && !store.set("v3_crest", logo))) return false;
   flush(); if (saveFailed) return false;
   for (const k of DATA_KEYS) raw.set(k, null);
   return true;
 }
 /* לוחות של איש צוות אחר במכשיר הזה שעוד לא עלו לענן */
-const unsent = s => { const m = raw.get(s + "v3_sync")?.boards || {}, d = raw.get(s + "v3_demo"); return (raw.get(s + "v3_boards") || []).some(b => signature(b) !== m[b.id]?.sig && !(b.id === d?.id && signature(b) === d.sig)); };
+const unsent = s => { const m = raw.get(s + "v3_sync")?.boards || {}, d = raw.get(s + "v3_demo"); return !!raw.get(s + "v3_draft") || (raw.get(s + "v3_boards") || []).some(b => signature(b) !== m[b.id]?.sig && !(b.id === d?.id && signature(b) === d.sig)); };
 async function signOut(wipe) {
   const id = cloud.session.user.id, spaces = [...new Set(raw.keys().filter(k => k.startsWith(`u_${id}_`)).map(k => k.slice(0, k.indexOf("v3_"))))];
   if (wipe) { await sync(true); if (cloud.state !== "ok") throw new CloudError("offline"); for (const s of spaces) if (s !== space && unsent(s)) throw new CloudError("unsent"); }
@@ -209,7 +209,7 @@ async function syncProfile() {
 async function syncPhotos() {
   const there = await list(`/rest/v1/photos?${mine()}&select=id,created_at`, "id"), have = new Set(there.map(p => p.id));
   if (!photosOn()) { if (there.length) await call(`/rest/v1/photos?${mine()}`, { method: "DELETE" }); return; }
-  const used = new Set([...(teamOn() ? [] : squad), ...[...boards, ...cloud.sharedIn.map(s => s.data)].flatMap(b => (b.steps || []).flatMap(s => s.markers || []))].map(p => p.photo).filter(Boolean));
+  const used = new Set([...(teamOn() ? [] : squad), ...[...boards, board, ...cloud.sharedIn.map(s => s.data)].flatMap(b => (b.steps || []).flatMap(s => s.markers || []))].map(p => p.photo).filter(Boolean));
   const up = [...used].filter(id => photos[id] && !have.has(id)), down = [...used].filter(id => !photos[id] && have.has(id));
   for (const id of up) try { await call("/rest/v1/photos", { method: "POST", body: { id, data: photos[id] } }); } catch (e) { if (e.status !== 409 && e.status !== 400) throw e; }
   for (let i = 0; i < down.length; i += 10) for (const p of await call(`/rest/v1/photos?${mine()}&id=in.(${down.slice(i, i + 10).map(x => enc(`"${x}"`)).join()})&select=id,data`)) if (/^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(p.data)) photos[p.id] = p.data;

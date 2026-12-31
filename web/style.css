@@ -421,3 +421,6 @@ dialog{box-shadow:0 30px 80px rgba(0,0,0,.5)}
 .colors button:not(.on){box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
 .doorlinks button{border:0;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:7px;min-height:44px;margin:0}
 @media (max-width:759px){.home:has(#crowd) #hole{height:clamp(140px,21vh,300px)}.home:has(#crowd) .pick{padding-block:8px!important}.home:has(#crowd) #crowd{padding-top:16px}}
+#keep{display:none;height:40px;padding:0 16px;border-radius:10px;background:#fff;color:#0F1614;font-size:16px;font-weight:500;flex:none;margin-inline-end:4px}body.draft #keep{display:block}
+@media (max-width:480px){body.draft #redo:disabled{display:none}#keep{padding:0 11px;font-size:15px}}
+@media (orientation:landscape) and (min-width:640px) and (max-height:480px){#keep{padding:0;width:46px;height:36px;font-size:13px;margin:0 0 2px}body.draft #redo:disabled{display:none}}

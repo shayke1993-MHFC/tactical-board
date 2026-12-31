@@ -50,10 +50,10 @@ async function carry(id) {
   const pics = raw.get("v3_photos");
   for (const p of l) {
     const src = spaceFor("", p.id), dst = spaceFor(id, to[p.id]), demo = raw.get(src + "v3_demo"), have = raw.get(dst + "v3_boards") || [];
-    const come = (raw.get(src + "v3_boards") || []).filter(b => !(b.id === demo?.id && signature(b) === demo.sig) && !have.some(x => x.id === b.id)).map(b => { const c = { ...b }; delete c.by; delete c.to; if (to[p.id] !== FIRST) c.by = to[p.id]; const t = (b.to || []).map(i => to[i]).filter(Boolean); if (t.length) c.to = t; return c; });
+    const come = [raw.get(src + "v3_draft"), ...(raw.get(src + "v3_boards") || [])].filter(Boolean).filter(b => !(b.id === demo?.id && signature(b) === demo.sig) && !have.some(x => x.id === b.id)).map(b => { const c = { ...b }; delete c.by; delete c.to; if (to[p.id] !== FIRST) c.by = to[p.id]; const t = (b.to || []).map(i => to[i]).filter(Boolean); if (t.length) c.to = t; return c; });
     if (come.length) { raw.set(dst + "v3_boards", [...have, ...come]); if (pics) raw.set(dst + "v3_photos", { ...pics, ...raw.get(dst + "v3_photos") }); }
     if (!raw.get(dst + "v3_prefs") && raw.get(src + "v3_prefs")) raw.set(dst + "v3_prefs", raw.get(src + "v3_prefs"));
-    for (const k of ["v3_boards", "v3_demo", "v3_prefs"]) raw.set(src + k, null);
+    for (const k of ["v3_boards", "v3_demo", "v3_prefs", "v3_draft"]) raw.set(src + k, null);
   }
   raw.set("v3_pid_" + id, to[pid] || FIRST); raw.set("v3_pid_local", null); raw.set("v3_crew_local", null);
 }
@@ -150,7 +150,7 @@ const peopleActs = {
   enterAs, switchUser, crewRetry() { say("טוען את אנשי הצוות"); firstDoor(); }, crewNew: () => sheet(crewNewSheet), crew: () => sheet(crewSheet),
   crewAdd: () => during(async () => { const n = $("c-name").value.trim(); if (!n) return; try { const t = await crewAdd(n); if (t) return say(t); if ($("door")) { closeSheet(); doorAgain(); } else sheet(crewSheet); toast(`${n} נוסף לצוות`); } catch (e) { say(problem(e)); } }),
   async crewDrop(k) { const p = crew().find(p => p.id === k); try { await crewDrop(k); refreshSheet(); toast(`${callName(p)} הוסר ממסך הכניסה`); } catch (e) { toast(problem(e)); } },
-  shareCrew(k) { sharing = k || board.id; sheet(crewShareSheet); }, shareTo,
+  shareCrew(k) { if (!k && isDraft()) { keepBoard(); toast("הלוח נשמר, ועכשיו אפשר לשתף"); } sharing = k || board.id; sheet(crewShareSheet); }, shareTo,
   me: () => sheet(meSheet), mePhoto() { setMe({}); choosePhoto({ me: true }); }, meNoPhoto() { setMe({ face: "" }); refreshSheet(); },
   saveMe() { setMe({ name: $("me-name").value.trim() }); closeSheet(); if (gateOpen()) openGate(); toast("נשמר. ככה תופיע במסך הכניסה"); }
 };
