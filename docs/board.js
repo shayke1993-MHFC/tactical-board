@@ -139,7 +139,7 @@ function between(a, b, t, flow) {
 
 /* ---------- ציור ---------- */
 const LOOKS = {
-  grass: { a: "#22603F", b: "#1E583A", line: "#F1FAF4", text: "#FFFFFF", run: "#FFFFFF", pass: "#FFE27A", halo: "rgba(5,36,22,.75)", grain: .22 },
+  grass: { a: "#22593F", b: "#1F5239", line: "#F3F8F5", text: "#FFFFFF", run: "#FFFFFF", pass: "#FFE27A", halo: "rgba(5,30,20,.75)", grain: .16 },
   night: { a: "#114634", b: "#0F4030", line: "#CDEBDA", text: "#EFFFF6", run: "#FFFFFF", pass: "#FFE27A", halo: "rgba(2,22,15,.85)", grain: .35 },
   paper: { a: "#F3F3F1", b: "#EEEEEB", line: "#141A17", text: "#0A2A1F", run: "#141A17", pass: "#D9480F", halo: "rgba(255,255,255,.92)", name: "#0A2A1F", pick: "#1B6B45", grain: 0 },
   white: { a: "#FFFFFF", b: "#F3F7F4", line: "#2A8A58", text: "#06281B", run: "#06281B", pass: "#D9480F", halo: "rgba(255,255,255,.92)", name: "#0A2A1F", pick: "#1B6B45", grain: 0 }
