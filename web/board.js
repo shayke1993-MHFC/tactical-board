@@ -514,9 +514,11 @@ function drawPhoto(c, g, m, board, k, o, img, r, drop) {
   }
   drawLabel(c, m, k, o, r, r * 2.45);
 }
+/* דמות שלמה, מהראש עד הנעליים, בתוך ריבוע קטן */
+const figSpot = size => ({ x: size / 2, y: size * .95 - size * .215 * 1.25, r: size * .215, ground: size / 2 });
 function drawTile(c, size, kind, board, token) {
-  const r = size * (kind === "ladder" ? .24 : kind === "goal" || kind === "gate" ? .34 : isPlayer({ kind }) ? .36 : kind === "ball" ? .62 : .4) * (token === "figure" && isPlayer({ kind }) ? .74 : 1), m = { id: "tile", kind, x: 0, y: 0, number: "", name: "א", gk: false };
-  drawMarker(c, { tilt: false, spot: () => ({ x: size / 2, y: size / 2 + (kind === "pole" ? size * .05 : 0), r, ground: size / 2 }) }, m, board, LOOKS.grass, { token });
+  const fig = token === "figure" && isPlayer({ kind }), r = fig ? size * .215 : size * (kind === "ladder" ? .24 : kind === "goal" || kind === "gate" ? .34 : isPlayer({ kind }) ? .36 : kind === "ball" ? .62 : .4), m = { id: "tile", kind, x: 0, y: 0, number: "", name: "א", gk: false };
+  drawMarker(c, { tilt: false, spot: () => ({ x: size / 2, y: fig ? size * .95 - r * 1.25 : size / 2 + (kind === "pole" ? size * .05 : 0), r, ground: size / 2 }) }, m, board, LOOKS.grass, { token });
 }
 
 /* תמונה לייצוא: כותרת למעלה, הסבר השלב למטה */

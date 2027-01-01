@@ -182,7 +182,7 @@ function render() {
   document.body.classList.toggle("sided", !!prefs.side);
   renderCtx(); renderStrip(); renderScore(); renderBench(); renderSide(); syncZoom(); paint();
 }
-const face = (c, kind, m, r, size) => { c.width = c.height = size * 3; const x = c.getContext("2d"); x.scale(3, 3); const im = photoOf({ ...m, kind }), cut = im && cutOut(im); drawMarker(x, { tilt: false, spot: () => ({ x: size / 2, y: size * (cut ? .62 : .46), r: cut ? r * .7 : r, ground: size / 2 }) }, { number: "", name: "", ...m, kind, id: "face" }, board, LOOKS.grass, { token: prefs.token }); };
+const face = (c, kind, m, r, size) => { c.width = c.height = size * 3; const x = c.getContext("2d"); x.scale(3, 3); const im = photoOf({ ...m, kind }), cut = im && cutOut(im); drawMarker(x, { tilt: false, spot: () => isPlayer({ kind }) && prefs.token === "figure" ? figSpot(size) : ({ x: size / 2, y: size * (cut ? .62 : .46), r: cut ? r * .7 : r, ground: size / 2 }) }, { number: "", name: "", ...m, kind, id: "face" }, board, LOOKS.grass, { token: prefs.token }); };
 function renderScore() {
   $("score").innerHTML = ["home", "away"].map(k => `<button data-act="team" data-k="${k}" aria-label="${esc(board[k].name)}, הגדרות קבוצה"><canvas></canvas><b>${esc(board[k].name)}</b><i>${board.mode === "lineup" && k === "away" ? "" : cur().markers.filter(m => m.kind === k && !m.bib).length}</i></button>`).join("");
   $("score").querySelectorAll("canvas").forEach((c, i) => face(c, i ? "away" : "home", {}, 9.5, 26));
@@ -444,7 +444,7 @@ function wireTimes() {
   const place = el => { const m = find(el.dataset.id), [s, f] = timeOf(a, m), bar = el.querySelector(".span"); bar.style.insetInlineStart = s * 100 + "%"; bar.style.width = (f - s) * 100 + "%"; bar.setAttribute("aria-valuenow", Math.round(s * 100)); bar.setAttribute("aria-valuetext", `יוצא ב־${Math.round(s * 100)} אחוז, מגיע ב־${Math.round(f * 100)} אחוז`); };
   const lines = [...$("body").querySelectorAll(".tr")], redo_ = () => lines.forEach(place); redo_();
   for (const el of lines) {
-    const c = el.querySelector("canvas"), x = c.getContext("2d"); c.width = c.height = 80; drawMarker(x, { tilt: false, spot: () => ({ x: 40, y: 40, r: find(el.dataset.id).kind === "ball" ? 20 : 28, ground: 0 }) }, { ...find(el.dataset.id), name: "", role: "", size: 1 }, board, LOOKS.grass, { token: prefs.token });
+    const c = el.querySelector("canvas"), x = c.getContext("2d"); c.width = c.height = 80; drawMarker(x, { tilt: false, spot: () => isPlayer(find(el.dataset.id)) && prefs.token === "figure" ? figSpot(80) : ({ x: 40, y: 40, r: find(el.dataset.id).kind === "ball" ? 20 : 28, ground: 0 }) }, { ...find(el.dataset.id), name: "", role: "", size: 1 }, board, LOOKS.grass, { token: prefs.token });
     const bar = el.querySelector(".span"), lane = el.querySelector(".lane"); let d = null;
     bar.onpointerdown = e => { e.preventDefault(); bar.setPointerCapture(e.pointerId); const [s, f] = timeOf(a, find(el.dataset.id)), r = bar.getBoundingClientRect(), edge = Math.min(22, r.width / 3); d = { x: e.clientX, s, f, w: lane.clientWidth, part: r.right - e.clientX < edge ? "s" : e.clientX - r.left < edge ? "f" : "all" }; bar.classList.add("held"); };
     bar.onpointermove = e => { if (!d) return; const by = Math.round((d.x - e.clientX) / d.w * 40) / 40, m = find(el.dataset.id); let { s, f } = d;
