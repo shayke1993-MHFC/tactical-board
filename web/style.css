@@ -449,3 +449,9 @@ dialog{box-shadow:0 30px 80px rgba(0,0,0,.5)}
 .bar2 .dirmore{padding:0;width:48px;justify-content:center}
 select{display:block;width:100%;height:48px;padding:0 14px;margin-top:5px;border:1px solid var(--hair);border-radius:10px;background:var(--wash);color:var(--ink);font:inherit;font-size:16px}select option{background:#1A211E;color:#fff}
 @media (max-width:759px){.dirbar{flex-wrap:wrap;height:auto!important;row-gap:12px}.dirbar h1{order:9;flex:0 0 100%;overflow:visible;white-space:normal;text-align:start;line-height:1.2}.dirbar .present{margin-inline-start:auto}}
+/* חיפוש ומיון שחקנים */
+.pickbar{margin:0 0 14px;display:grid;gap:10px}.pickbar #p-find{display:block;width:100%;height:46px;padding:0 14px;border:1px solid var(--hair);border-radius:10px;background:var(--wash);color:var(--ink);font:inherit;font-size:16px;user-select:text;-webkit-user-select:text}
+.posnote{justify-self:start;height:36px;color:#FFD9A0;font-size:14px;text-decoration:underline;text-underline-offset:4px}li[hidden]{display:none!important}
+.tag{display:block;font-size:13px;color:var(--soft);line-height:1.3}#sheet ul .grp{display:flex;align-items:baseline;gap:8px;min-height:0;padding:16px 0 6px;font-size:14px;color:var(--soft)}#sheet ul .grp:first-child{padding-top:2px}.grp b{font-weight:400;opacity:.7}
+.posl select{width:138px;flex:none;height:44px;margin:0;padding:0 10px}.posl li>span:not(.ava){flex:1;min-width:0}
+.hist+.pickbar{margin-top:14px}#sheet h3[hidden]{display:none}

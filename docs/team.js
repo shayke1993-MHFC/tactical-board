@@ -1,8 +1,8 @@
 "use strict";
 /* סגל אחד לכל הצוות: כל שחקן הוא שורה משותפת בשרת. לפני שמוסיפים את הטבלה לשרת, כל משתמש ממשיך עם הסגל שלו */
 const teamOn = () => !!readMeta().team;
-const FIELDS = ["number", "name", "gk", "nick", "out", "back", "photo"];
-const cardOf = p => { const o = { number: String(p.number || ""), name: String(p.name || "").slice(0, 26), gk: !!p.gk }; if (p.nick) o.nick = String(p.nick).slice(0, 14); if (p.out) { o.out = String(p.out).slice(0, 20); if (/^\d{4}-\d\d-\d\d$/.test(p.back || "")) o.back = p.back; } if (p.photo) o.photo = String(p.photo); return o; };
+const FIELDS = ["number", "name", "gk", "pos", "nick", "out", "back", "photo"];
+const cardOf = p => { const o = { number: String(p.number || ""), name: String(p.name || "").slice(0, 26), gk: !!p.gk }; if (!p.gk && cleanPos(p.pos)) o.pos = p.pos; if (p.nick) o.nick = String(p.nick).slice(0, 14); if (p.out) { o.out = String(p.out).slice(0, 20); if (/^\d{4}-\d\d-\d\d$/.test(p.back || "")) o.back = p.back; } if (p.photo) o.photo = String(p.photo); return o; };
 const sameCard = (a, b) => FIELDS.every(k => (a[k] || "") === (b[k] || ""));
 function wearCard(p, c) { for (const k of FIELDS) if (c[k]) p[k] = c[k]; else if (k === "number") p.number = ""; else if (k === "gk") p.gk = false; else delete p[k]; }
 /* אותו שחקן אצל שני משתמשים מקבל מזהה אחד, גם בלוחות */
