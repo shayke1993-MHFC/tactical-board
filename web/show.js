@@ -95,13 +95,16 @@ function headOf(img) {
   const tall = neck && thin < b.head * .92 ? clamp(neck - b.head * .06 - b.top, b.head * 1.15, b.head * 1.75) : b.head * 1.36; k = Math.min(k, 176 / tall); const lift = 192 - tall * k;
   if (whole) {
     x.drawImage(whole, HW / 2 - b.cx * k, lift - b.top * k, 276 * k, 276 * k);
-    const m = cv(), y = m[1]; y.beginPath(); y.moveTo(18, 0); y.lineTo(182, 0); y.lineTo(178, 124); y.bezierCurveTo(172, 168, 150, 190, 128, 197); y.lineTo(128, HH); y.lineTo(72, HH); y.lineTo(72, 197); y.bezierCurveTo(50, 190, 28, 168, 22, 124); y.closePath(); y.fill();
-    x.globalCompositeOperation = "destination-in"; x.drawImage(m[0], 0, 0, HW, HH);
+    const m = cv(), y = m[1]; y.beginPath(); y.moveTo(18, 0); y.lineTo(182, 0); y.lineTo(178, 124); y.bezierCurveTo(175, 164, 154, 184, 132, 203); y.quadraticCurveTo(128, 208, 128, 216); y.lineTo(128, HH); y.lineTo(72, HH); y.lineTo(72, 216); y.quadraticCurveTo(72, 208, 68, 203); y.bezierCurveTo(46, 184, 25, 164, 22, 124); y.closePath(); y.fill();
+    x.globalCompositeOperation = "destination-in"; x.drawImage(m[0], 0, 0, HW, HH); const raw = x.getImageData(0, 0, HW * 2, HH * 2).data, fade = x.createLinearGradient(0, 203, 0, 226); fade.addColorStop(0, "#000"); fade.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = fade; x.fillRect(0, 0, HW, HH);
     const t = cv(), z = t[1]; z.drawImage(a, 0, 0, HW, HH); z.globalCompositeOperation = "source-in"; z.fillStyle = "#0A2419"; z.fillRect(0, 0, HW, HH);
-    const o = cv(), q = o[1]; for (let i = 0; i < 20; i++) q.drawImage(t[0], Math.cos(i * Math.PI / 10) * 1.6, Math.sin(i * Math.PI / 10) * 1.6, HW, HH); q.drawImage(a, 0, 0, HW, HH);
+    const o = cv(), q = o[1]; for (let i = 0; i < 20; i++) q.globalAlpha = .16, q.drawImage(t[0], Math.cos(i * Math.PI / 10) * 1.6, Math.sin(i * Math.PI / 10) * 1.6, HW, HH); q.globalAlpha = 1; q.globalCompositeOperation = "destination-out"; const off = q.createLinearGradient(0, 182, 0, 202); off.addColorStop(0, "rgba(0,0,0,0)"); off.addColorStop(1, "#000"); q.fillStyle = off; q.fillRect(0, 0, HW, HH); q.globalCompositeOperation = "source-over"; q.drawImage(a, 0, 0, HW, HH);
     /* גוון העור מהלחיים, כדי שהידיים והרגליים יתאימו לפנים */
     const px = [[74, 138], [126, 138], [82, 128], [118, 128], [100, 132]].flatMap(([u, v]) => { const d = x.getImageData(u * 2 - 8, v * 2 - 8, 16, 16).data, l = []; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 240 && d[i] > d[i + 1] && d[i + 1] > d[i + 2] * .9) l.push([d[i], d[i + 1], d[i + 2]]); return l; }).sort((p, q) => p[0] + p[1] + p[2] - q[0] - q[1] - q[2]), mid = px[Math.floor(px.length * .86)];
-    out = { c: o[0], cut: true, skin: px.length > 200 ? `rgb(${mid.join()})` : "" };
+    const tint = px.length > 200 ? mid : [217, 168, 130], nk = []; for (let v = 202; v < 216; v++) for (let u = 84; u < 117; u++) { const i = (v * 2 * HW * 2 + u * 2) * 4, [R, G, B, A] = [raw[i], raw[i + 1], raw[i + 2], raw[i + 3]]; if (A > 240 && R > G && G > B * .9) nk.push([R, G, B]); }
+    nk.sort((p, q) => p[0] + p[1] + p[2] - q[0] - q[1] - q[2]); const near = nk[nk.length >> 1], sum = q => q[0] + q[1] + q[2], fits = nk.length > 130 && sum(near) > sum(tint) * .45 && sum(near) < sum(tint) * 1.1;
+    /* צבע הצוואר נלקח מהצוואר שבתמונה. כשהוא מכוסה בבגד הוא נגזר מגוון הפנים */
+    out = { c: o[0], cut: true, skin: px.length > 200 ? `rgb(${mid.map((q, i) => Math.round(q * .7 + (mid[0] * .3 + mid[1] * .59 + mid[2] * .11) * [1.27, .95, .76][i] * .3)).join()})` : "", neck: `rgb(${(fits ? near.map((q, i) => Math.round(q * .7 + tint[i] * .84 * .3)) : tint.map(q => Math.round(q * .8))).join()})` };
   } else {
     const N = 160, c = document.createElement("canvas"), y = c.getContext("2d"), f = N / (b.head * 1.5); c.width = c.height = N; y.fillStyle = "#DCE8E1"; y.fillRect(0, 0, N, N); y.imageSmoothingQuality = "high"; y.drawImage(b.c, N / 2 - b.cx * f, N * .05 - b.top * f, 276 * f, 276 * f); out = { c, cut: false, skin: "" };
   }
@@ -119,7 +122,7 @@ function tone(col, k) {
 function drawFigure(c, g, m, team, color, r) {
   const mv = m.mv; let dx = 0, dy = 0, s = 0, amp = 0;
   if (mv) { const a = g.at(m.x, m.y), b = g.at(m.x + mv.dx, m.y + mv.dy), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; dx = (b[0] - a[0]) / l; dy = (b[1] - a[1]) / l; amp = mv.amp; s = Math.sin(mv.d * 1.9) * amp; }
-  const img = photoOf(m), pic = img && headOf(img), side = mv ? Math.abs(dx) * amp : 0, dir = dx < 0 ? -1 : 1, skin = pic?.skin || "#D9A882", dark = "#1B2320", edge = "rgba(5,24,16,.5)", solo = m.gk || m.bib, second = team.second || "#FFFFFF", trim = solo ? tone(color, -.3) : second, shorts = solo ? dark : team.kit === "plain" || !team.kit ? second : color, lean = dir * side * .2;
+  const img = photoOf(m), pic = img && headOf(img), side = mv ? Math.abs(dx) * amp : 0, dir = dx < 0 ? -1 : 1, skin = pic?.skin || "#D9A882", dark = "#1B2320", edge = "rgba(5,24,16,.5)", solo = m.gk || m.bib, second = team.second || "#FFFFFF", trim = solo ? tone(color, -.3) : second, shorts = solo ? dark : team.kit === "plain" || !team.kit ? second : color, lean = dir * side * .2, still = 1 - Math.min(1, amp), id = String(m.pid || m.number || ""), way = [...id].reduce((n, q) => n * 31 + q.charCodeAt(0) | 0, 7) >>> 0, rest = way % 3, lead = way & 4 ? 1 : -1;
   c.save(); c.scale(r, r); c.lineCap = c.lineJoin = "round";
   /* איבר שמתעבה ומצטמצם: נקודות [x, y, חצי רוחב]. קודם קו מתאר דק, אחר כך צל, ומעליו הצד המואר */
   const shape = (pts, off, k) => { c.beginPath(); const L_ = [], R_ = []; pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, w = p[2] * k; L_.push([p[0] + nx * w + off, p[1] + ny * w]); R_.unshift([p[0] - nx * w + off, p[1] - ny * w]); });
@@ -131,7 +134,7 @@ function drawFigure(c, g, m, team, color, r) {
   };
   /* מפרקים. בריצה לצד הזוויות פתוחות, ובריצה אל הצופה הרגל רק מתרוממת */
   const turn = (p, a, l) => [p[0] + Math.sin(a) * l * dir, p[1] + Math.cos(a) * l];
-  const legOf = v => { const z = s * v, hip = [.19 * v * (1 - side * .55) + lean * .1, -1.42], lift = (1 - side) * Math.max(0, z) * .42, t = z * .72 * side, k = turn(hip, t, .68 - lift * .5), knee = [k[0] + v * .03 * (1 - side), k[1]], f = turn(knee, t - side * (z < 0 ? .25 - z * 1.05 : .12 * amp), .66 - lift * .55); return { v, hip, knee, foot: [f[0] + v * .03 * (1 - side), f[1]] }; };
+  const legOf = v => { const z = s * v, hip = [.19 * v * (1 - side * .55) + lean * .1, -1.42], out_ = v * still * (v === lead ? .075 : .01), lift = (1 - side) * Math.max(0, z) * .42, t = z * .72 * side, k = turn(hip, t, .68 - lift * .5), knee = [k[0] + v * .03 * (1 - side) + out_ * .7, k[1] - (v === lead ? .015 : 0) * still], f = turn(knee, t - side * (z < 0 ? .25 - z * 1.05 : .12 * amp), .66 - lift * .55); return { v, hip, knee, foot: [f[0] + v * .03 * (1 - side) + out_, f[1]] }; };
   const legs = [legOf(dir > 0 ? -1 : 1), legOf(dir > 0 ? 1 : -1)], low = -.08 - Math.max(...legs.map(l => l.foot[1]));
   c.translate(0, low);
   const leg = ({ v, hip, knee, foot }) => {
@@ -139,40 +142,46 @@ function drawFigure(c, g, m, team, color, r) {
     /* נעל: גוף, סוליה בהירה */
     c.save(); c.translate(...foot); c.rotate(dir * fl * .8); c.beginPath(); c.moveTo(-.095 - Math.max(0, -px) * 1.1, .085); c.quadraticCurveTo(-.12 - Math.max(0, -px) * 1.1, -.03, -.08, -.1); c.lineTo(.08, -.1); c.quadraticCurveTo(.12 + Math.max(0, px) * 1.1, -.03, .095 + Math.max(0, px) * 1.1, .085); c.closePath(); c.lineWidth = .06; c.strokeStyle = edge; c.stroke(); c.fillStyle = dark; c.fill(); c.lineWidth = .035; c.strokeStyle = "#E9EFEC"; c.beginPath(); c.moveTo(-.08 - Math.max(0, -px), .09); c.lineTo(.08 + Math.max(0, px), .09); c.stroke(); c.restore();
     limb([[...hip, .2], [...mid(hip, knee, .55), .165], [...knee, .108]], skin);
+    c.fillStyle = tone(skin, -.3); c.globalAlpha = .35; c.beginPath(); c.ellipse(knee[0] + .02, knee[1] + .01, .07, .035, 0, 0, 7); c.fill(); c.globalAlpha = 1;
     limb([[...mid(knee, foot, .1), .122], [...mid(knee, foot, .36), .134], [...mid(knee, foot, .97), .07]], color);
     const a = mid(knee, foot, .1), b = mid(knee, foot, .2), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * .12, ny = (b[0] - a[0]) / l * .12; c.lineWidth = .06; c.lineCap = "butt"; c.strokeStyle = trim; c.beginPath(); c.moveTo(b[0] - nx, b[1] - ny); c.lineTo(b[0] + nx, b[1] + ny); c.stroke(); c.lineCap = "round";
   };
   const arm = v => {
     const z = -s * v, sh = [.43 * v * (1 - side * .45) + lean, -2.63], a = z * .85 * side, e = turn(sh, a, .5), el = [e[0] + v * .15 * (1 - side), e[1]], h = turn(el, a + side * (.95 + z * .35) + 0, .46 - (1 - side) * Math.abs(s) * .16), hand = [h[0] - v * (.03 + .1 * Math.abs(s)) * (1 - side), h[1] - (1 - side) * Math.max(0, z) * .24], half = [sh[0] + (el[0] - sh[0]) * .78, sh[1] + (el[1] - sh[1]) * .78];
+    if (still > 0) { /* ידיים בעמידה: לצד הגוף, מאחורי הגב, או שוער מוכן */
+      const q = still, to = m.gk ? [[v * .66, -2.26], [v * .5, -1.9]] : rest === 2 ? [[v * .63, -2.2], [v * .3, -1.86]] : [[v * (v === lead ? .62 : .58), -2.16], [v * (v === lead ? .55 : .57), -1.74]];
+      el[0] += (to[0][0] - el[0]) * q; el[1] += (to[0][1] - el[1]) * q; hand[0] += (to[1][0] - hand[0]) * q; hand[1] += (to[1][1] - hand[1]) * q; half[0] = sh[0] + (el[0] - sh[0]) * .78; half[1] = sh[1] + (el[1] - sh[1]) * .78; }
     if (m.gk) { limb([[...sh, .15], [...el, .115], [...hand, .085]], color); c.beginPath(); c.ellipse(hand[0], hand[1] + .06, .115, .14, 0, 0, 7); c.lineWidth = .06; c.strokeStyle = edge; c.stroke(); c.fillStyle = "#F3F6F4"; c.fill(); return; }
-    limb([[...sh, .11], [...el, .085], [el[0] + (hand[0] - el[0]) * .35, el[1] + (hand[1] - el[1]) * .35, .088], [...hand, .052]], skin); c.beginPath(); c.ellipse(hand[0], hand[1] + .05, .075, .1, 0, 0, 7); c.fillStyle = tone(skin, -.06); c.fill();
+    limb([[...sh, .11], [...el, .085], [el[0] + (hand[0] - el[0]) * .35, el[1] + (hand[1] - el[1]) * .35, .088], [...hand, .052]], skin); const ha = Math.atan2(hand[1] - el[1], hand[0] - el[0]) - Math.PI / 2; c.save(); c.translate(...hand); c.rotate(ha); c.fillStyle = tone(skin, -.04); c.beginPath(); c.ellipse(-v * .045, .055, .026, .06, v * .35, 0, 7); c.fill(); c.beginPath(); c.roundRect(-.058, -.03, .116, .175, [.03, .03, .055, .055]); c.fill(); c.lineWidth = .014; c.strokeStyle = tone(skin, -.3); c.beginPath(); c.moveTo(-.018, .08); c.lineTo(-.016, .135); c.moveTo(.018, .08); c.lineTo(.018, .135); c.stroke(); c.restore();
     limb([[...sh, .155], [...half, .15]], color); const l = Math.hypot(half[0] - sh[0], half[1] - sh[1]) || 1, nx = -(half[1] - sh[1]) / l * .15, ny = (half[0] - sh[0]) / l * .15; c.lineCap = "butt"; c.lineWidth = .045; c.strokeStyle = trim; c.beginPath(); c.moveTo(half[0] - nx, half[1] - ny); c.lineTo(half[0] + nx, half[1] + ny); c.stroke(); c.lineCap = "round";
   };
-  const back = -dir; arm(back); leg(legs[0]); leg(legs[1]);
+  const back = -dir, over = amp > .25; arm(back); if (!over) arm(-back); leg(legs[0]); leg(legs[1]);
   /* מכנסיים: כל מכנס הולך עם הירך שלו */
   const w = .4 * (1 - side * .22), hem = l => { const k = .58; return [l.hip[0] + (l.knee[0] - l.hip[0]) * k, l.hip[1] + (l.knee[1] - l.hip[1]) * k]; };
   for (const l of legs) { const q = hem(l), inn = -l.v * .2, o = l.v * .24; c.beginPath(); c.moveTo(lean * .3 - l.v * .03, -1.72); c.lineTo(lean * .3 + l.v * w, -1.72); c.lineTo(q[0] + o, q[1] - .02); c.lineTo(q[0] + inn, q[1] + .03); c.closePath(); c.lineWidth = .07; c.strokeStyle = edge; c.stroke(); const f = c.createLinearGradient(-.42, 0, .42, 0); f.addColorStop(0, tone(shorts, .08)); f.addColorStop(.5, shorts); f.addColorStop(1, tone(shorts, -.24)); c.fillStyle = f; c.fill(); }
   c.lineWidth = .03; c.strokeStyle = "rgba(5,24,16,.28)"; c.beginPath(); c.moveTo(lean * .3, -1.5); c.lineTo(lean * .2, -1.3); c.stroke();
   /* צוואר וראש, ומעליהם החולצה */
-  const nod = -2.91 - Math.abs(s) * .03, hx = lean * 1.3;
-  if (pic?.cut) { const u = .78 / 110; limb([[lean, -2.68, .165], [hx, -3.0, .145]], skin); c.save(); c.translate(hx, nod); c.rotate(lean * .3); c.imageSmoothingQuality = "high"; c.drawImage(pic.c, -HW / 2 * u, -200 * u, HW * u, HH * u); c.restore();
-    /* צל הסנטר נופל על הצוואר בלבד */
-    const f = c.createLinearGradient(0, nod + .01, 0, nod + .17); f.addColorStop(0, "rgba(40,14,4,.34)"); f.addColorStop(1, "rgba(40,14,4,.05)"); c.fillStyle = f; c.beginPath(); c.moveTo(hx - .17, nod + .0); c.quadraticCurveTo(hx, nod + .1, hx + .17, nod); c.lineTo(hx + .17, nod + .2); c.lineTo(hx - .17, nod + .2); c.closePath(); c.fill(); }
-  else if (!pic) limb([[lean, -2.7, .15], [hx, -2.98, .14]], skin);
-  const b0 = .5 * (1 - side * .16), b1 = .4 * (1 - side * .14), body = () => { c.beginPath(); c.moveTo(-.19 + lean, -2.84); c.quadraticCurveTo(-.4 + lean, -2.8, -b0 + lean, -2.66); c.quadraticCurveTo(-.45 + lean, -2.3, -b1 + lean * .6, -2.05); c.lineTo(-b1 - .02 + lean * .3, -1.56); c.quadraticCurveTo(lean * .3, -1.5, b1 + .02 + lean * .3, -1.56); c.lineTo(b1 + lean * .6, -2.05); c.quadraticCurveTo(.45 + lean, -2.3, b0 + lean, -2.66); c.quadraticCurveTo(.4 + lean, -2.8, .19 + lean, -2.84); c.quadraticCurveTo(lean, -2.62, -.19 + lean, -2.84); c.closePath(); };
+  const nod = -3.0 - Math.abs(s) * .03, hx = lean * 1.3, neck = (w0, w1, col) => { /* צוואר שמתרחב אל הכתפיים, מואר משמאל */
+    const f = c.createLinearGradient(hx - w0, 0, hx + w0, 0); f.addColorStop(0, tone(col, -.04)); f.addColorStop(.35, tone(col, .06)); f.addColorStop(1, tone(col, -.26)); c.beginPath(); c.moveTo(hx - w0, nod - .1); c.bezierCurveTo(hx - w0, nod + .12, lean - w1 * .8, -2.84, lean - w1 * 1.3, -2.76); c.lineTo(lean, -2.5); c.lineTo(lean + w1 * 1.3, -2.76); c.bezierCurveTo(lean + w1 * .8, -2.84, hx + w0, nod + .12, hx + w0, nod - .1); c.closePath(); c.lineWidth = .04; c.strokeStyle = edge; c.stroke(); c.fillStyle = f; c.fill(); };
+  if (pic?.cut) { const u = .715 / 110; neck(.212, .235, pic.neck);
+    c.save(); c.translate(hx, nod); c.rotate(lean * .3); c.imageSmoothingQuality = "high"; c.drawImage(pic.c, -HW / 2 * u, -199 * u, HW * u, HH * u); c.restore(); }
+  else if (!pic) { neck(.17, .22, tone(skin, -.08)); c.fillStyle = "rgba(40,14,4,.22)"; c.beginPath(); c.ellipse(hx, nod + .02, .17, .07, 0, 0, 7); c.fill(); }
+  const b0 = .53 * (1 - side * .18), b1 = .4 * (1 - side * .14), body = () => { c.beginPath(); c.moveTo(-.21 + lean, -2.83); c.bezierCurveTo(-.34 + lean, -2.79, -b0 + .02 + lean, -2.79, -b0 + lean, -2.58); c.quadraticCurveTo(-.45 + lean, -2.3, -b1 - .01 + lean * .6, -2.05); c.lineTo(-b1 - .025 + lean * .3, -1.56); c.quadraticCurveTo(lean * .3, -1.5, b1 + .025 + lean * .3, -1.56); c.lineTo(b1 + .01 + lean * .6, -2.05); c.quadraticCurveTo(.45 + lean, -2.3, b0 + lean, -2.58); c.bezierCurveTo(b0 - .02 + lean, -2.79, .34 + lean, -2.79, .21 + lean, -2.83); c.bezierCurveTo(.15 + lean, -2.63, -.15 + lean, -2.63, -.21 + lean, -2.83); c.closePath(); };
   body(); c.lineWidth = .07; c.strokeStyle = edge; c.stroke(); c.save(); body(); c.clip(); c.save(); c.translate(lean * .8, -2.2); kitFill(c, .56, solo ? {} : team, color); c.restore();
   const f = c.createLinearGradient(-.5 + lean, 0, .5 + lean, 0); f.addColorStop(0, "rgba(255,255,255,.05)"); f.addColorStop(.28, "rgba(255,255,255,.2)"); f.addColorStop(.6, "rgba(0,16,10,.02)"); f.addColorStop(1, "rgba(0,16,10,.38)"); c.fillStyle = f; c.fillRect(-.9, -3, 1.8, 1.6);
   const d = c.createLinearGradient(0, -2.05, 0, -1.5); d.addColorStop(0, "rgba(0,16,10,0)"); d.addColorStop(1, "rgba(0,16,10,.2)"); c.fillStyle = d; c.fillRect(-.9, -2.05, 1.8, .6);
+  const sh_ = c.createRadialGradient(lean + .05, -2.74, .05, lean + .05, -2.74, .42); sh_.addColorStop(0, "rgba(0,16,10,.42)"); sh_.addColorStop(1, "rgba(0,16,10,0)"); c.fillStyle = sh_; c.fillRect(-.9, -3, 1.8, .9);
+  /* תפר השרוול */ c.lineWidth = .025; c.strokeStyle = "rgba(0,16,10,.2)"; for (const v of [-1, 1]) { c.beginPath(); c.moveTo(lean + v * .36, -2.8); c.quadraticCurveTo(lean + v * .37, -2.58, lean + v * .44, -2.36); c.stroke(); }
   /* קפלים בבד, רק כשהדמות גדולה מספיק כדי לראות אותם */
   c.lineWidth = .045; c.strokeStyle = "rgba(0,16,10,.16)"; if (r > 13) for (const [x0, y0, x1, y1, x2, y2] of [[-.44, -2.5, -.3, -2.36, -.26, -2.12], [.44, -2.5, .32, -2.34, .27, -2.1], [-.36, -1.98, -.2, -1.82, -.02, -1.76], [.38, -1.9, .24, -1.74, .08, -1.68]]) { c.beginPath(); c.moveTo(x0 + lean * .7, y0); c.quadraticCurveTo(x1 + lean * .6, y1, x2 + lean * .5, y2); c.stroke(); } c.restore();
-  c.beginPath(); c.moveTo(lean - .2, -2.84); c.quadraticCurveTo(lean, -2.58, lean + .2, -2.84); c.lineWidth = .065; c.strokeStyle = trim; c.stroke();
-  if (pic && !pic.cut) { const q = .5, hy = -3.44; c.fillStyle = "#fff"; c.beginPath(); c.arc(hx, hy, q + .06, 0, 7); c.lineWidth = .06; c.strokeStyle = edge; c.stroke(); c.fill(); c.save(); c.beginPath(); c.arc(hx, hy, q, 0, 7); c.clip(); c.imageSmoothingQuality = "high"; c.drawImage(pic.c, hx - q, hy - q, q * 2, q * 2); c.restore(); }
+  c.beginPath(); c.moveTo(lean - .21, -2.83); c.bezierCurveTo(lean - .15, -2.63, lean + .15, -2.63, lean + .21, -2.83); c.lineWidth = .058; c.strokeStyle = trim; c.stroke();
+  if (pic && !pic.cut) { const q = .5, hy = -3.5; c.fillStyle = "#fff"; c.beginPath(); c.arc(hx, hy, q + .06, 0, 7); c.lineWidth = .06; c.strokeStyle = edge; c.stroke(); c.fill(); c.save(); c.beginPath(); c.arc(hx, hy, q, 0, 7); c.clip(); c.imageSmoothingQuality = "high"; c.drawImage(pic.c, hx - q, hy - q, q * 2, q * 2); c.restore(); }
   else if (!pic) { /* ראש מצויר, באותו גודל בערך כמו ראש מתמונה */
-    const hy = -3.34, R = .33; c.lineWidth = .07; c.strokeStyle = edge; c.fillStyle = tone(skin, -.1);
+    const hy = -3.4, R = .33; c.lineWidth = .07; c.strokeStyle = edge; c.fillStyle = tone(skin, -.1);
     for (const v of [-1, 1]) { c.beginPath(); c.ellipse(hx + v * R * .98, hy + .05, .06, .1, 0, 0, 7); c.stroke(); c.fill(); }
     const f = c.createLinearGradient(hx - R, 0, hx + R, 0); f.addColorStop(0, tone(skin, .12)); f.addColorStop(.5, skin); f.addColorStop(1, tone(skin, -.24)); c.beginPath(); c.moveTo(hx - R, hy - .08); c.bezierCurveTo(hx - R * 1.02, hy + .24, hx - R * .5, hy + .45, hx, hy + .45); c.bezierCurveTo(hx + R * .5, hy + .45, hx + R * 1.02, hy + .24, hx + R, hy - .08); c.bezierCurveTo(hx + R, hy - .52, hx - R, hy - .52, hx - R, hy - .08); c.stroke(); c.fillStyle = f; c.fill();
     c.fillStyle = "#2A221D"; c.beginPath(); c.moveTo(hx - R * 1.03, hy + .02); c.bezierCurveTo(hx - R * 1.2, hy - .56, hx + R * 1.2, hy - .56, hx + R * 1.03, hy + .02); c.quadraticCurveTo(hx + R * .9, hy - .16, hx + R * .6, hy - .2); c.quadraticCurveTo(hx, hy - .13, hx - R * .6, hy - .2); c.quadraticCurveTo(hx - R * .9, hy - .16, hx - R * 1.03, hy + .02); c.fill(); }
-  arm(-back);
-  if (m.number) { c.textAlign = "center"; c.textBaseline = "alphabetic"; c.direction = "ltr"; c.font = `700 ${m.number.length > 1 ? .58 : .68}px "Plex Hebrew", sans-serif`; if (team.kit && team.kit !== "plain" && !solo) { c.lineWidth = .17; c.strokeStyle = color; c.strokeText(m.number, lean * .7, -1.92); } c.fillStyle = inkOn(color); c.fillText(m.number, lean * .7, -1.92); }
+  if (over) arm(-back);
+  if (m.number) { c.textAlign = "center"; c.textBaseline = "alphabetic"; c.direction = "ltr"; c.font = `700 ${m.number.length > 1 ? .58 : .68}px "Plex Hebrew", sans-serif`; if (over || team.kit && team.kit !== "plain" && !solo) { c.lineWidth = .17; c.strokeStyle = color; c.strokeText(m.number, lean * .7, -1.92); } c.fillStyle = inkOn(color); c.fillText(m.number, lean * .7, -1.92); }
   c.restore();
 }
