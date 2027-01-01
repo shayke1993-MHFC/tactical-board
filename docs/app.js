@@ -78,7 +78,7 @@ const photoOfId = id => {
 /* עובדים תמיד על עותק. הלוח השמור משתנה רק כשלוחצים שמירה.
    שינויים שלא נשמרו נרשמים בצד במכשיר, כדי שסגירה פתאומית לא תמחק עבודה. base הוא התוכן כמו שנשמר או נפתח */
 const twin = b => JSON.parse(JSON.stringify(b));
-const core = () => { const { updated, cam, by, to, ...r } = board; return JSON.stringify(r); };
+const core = () => { const { updated, cam, by, to, dir, ...r } = board; return JSON.stringify(r); };
 let board = twin(boards.find(b => b.id === prefs.open) || boards[0]), base = core(), clash = false;
 { const d = store.get("v3_draft"); if (d) try { board = readBoard(d); base = ""; } catch { /* טיוטה פגומה */ } }
 const stored = () => boards.find(b => b.id === board.id);
@@ -125,14 +125,14 @@ function travel(from, to) {
 function keepBoard(title) {
   if (!isDraft()) return; if (title) board.title = title; board.updated = Date.now();
   if (clash) { board.id = uid(); board.title = board.title.slice(0, 40) + " (מהמכשיר הזה)"; delete board.to; clash = false; toast("הלוח השתנה גם במכשיר אחר. שמרתי את שתי הגרסאות"); }
-  const i = boards.findIndex(b => b.id === board.id), b = twin(board); if (i >= 0) { for (const k of ["by", "to"]) if (boards[i][k]) b[k] = boards[i][k]; else delete b[k]; boards[i] = b; } else boards.unshift(b);
+  const i = boards.findIndex(b => b.id === board.id), b = twin(board); if (i >= 0) { for (const k of ["by", "to", "dir"]) if (boards[i][k]) b[k] = boards[i][k]; else delete b[k]; boards[i] = b; } else boards.unshift(b);
   rebase(); save(); flush(); render();
 }
 /* kept: העתקה או המרה שהמאמן ביקש במפורש נשמרת מיד */
 function open(b, kept) {
   if (kept && !b.ro && !boards.includes(b)) { boards.unshift(b); save(); }
   if (touched()) return leave(() => open(boards.find(x => x.id === b.id) || b));
-  clash = false; board = b.ro ? b : twin(b); step = lastStep = 0; undo = []; redo = []; selected = null; tool = "move"; wire(board); rebase(); save(); if (lobbyOpen()) closeLobby(); else render(); $("strip").scrollLeft = 0; warnOut(b);
+  clash = false; if (into && !b.ro && !boards.some(x => x.id === b.id)) joinDir(b); into = null; board = b.ro ? b : twin(b); step = lastStep = 0; undo = []; redo = []; selected = null; tool = "move"; wire(board); rebase(); save(); if (lobbyOpen()) closeLobby(); else render(); $("strip").scrollLeft = 0; warnOut(b);
 }
 
 /* ---------- תצוגה ---------- */
@@ -522,7 +522,7 @@ function sheet(fn, arg) {
 }
 const refreshSheet = () => { const y = $("sheet").scrollTop, adds = $("body").querySelector(".adds"), open = adds ? adds.open : !!$("f-squad"); sheet(sheetFn, sheetArg); if (open && $("body").querySelector(".adds")) $("body").querySelector(".adds").open = true; $("sheet").scrollTop = y; };
 const closeSheet = () => { if ($("sheet").open) $("sheet").close(); };
-$("sheet").addEventListener("close", () => { document.body.append($("toast")); if (exporting) exporting.cancel = true; });
+$("sheet").addEventListener("close", () => { document.body.append($("toast")); if (exporting) exporting.cancel = true; if (stale) { stale = false; if (lobbyOpen() && !gateOpen()) { const on = $("toast").classList.contains("on"); openLobby(); if (on) $("toast").classList.add("on"); } } });
 $("sheet").addEventListener("click", e => { if (e.target === $("sheet")) closeSheet(); });
 const rows = items => items.map(([act, title, info, ic, key]) => `<button class="row" data-act="${act}" data-k="${key ?? ""}">${ic ? `<i>${icon(ic)}</i>` : ""}<span>${esc(title)}${info ? `<small>${esc(info)}</small>` : ""}</span></button>`).join("");
 const isOn = (key, v) => String(key === "view" ? board.view : prefs[key]) === v ? "on" : "";
@@ -573,8 +573,8 @@ const viewSheet = () => ["תצוגה", tabs("view", Object.entries(VIEWS), viewT
   if ($("z-pitch")) $("z-pitch").oninput = e => { const z = +e.target.value; setCam(z, geo.from(...geo.mid), geo.mid); $("z-pitch-v").textContent = Math.round(z * 100) + "%"; };
 }];
 /* פעולות על הלוח הזה, בלי הגדרות מראה */
-const menuSheet = () => [board.title, rows([...(board.ro ? [] : isTrain(board) ? [["plan", "פרטי האימון", "תאריך, נושא וסדר התרגילים", "list"]] : [["rename", "שינוי שם", "", "edit"]]), ["showNow", "הצגה לשחקנים", "מסך מלא", "screen"], ["dupBoard", isTrain(board) ? "שכפול האימון" : "שכפול הלוח", "", "copy"], ...(board.ro ? [] : [["flip", "היפוך צד", isTrain(board) ? "רק התרגיל הזה" : "ימין לשמאל, כולל החצים", "swap"], ...(board.mode === "still" ? [["toAnim", "הפיכה לאנימציה", "מוסיפים שלבים", "play"]] : []), ...(board.mode === "anim" ? [["toStill", "שמירת השלב כתמונה", "לוח נפרד, בלי אנימציה", "photo"]] : [])]), ...(innerWidth >= 1080 && innerHeight >= 600 && !board.ro ? [["panel", prefs.side ? "סגירת לוח הפרטים" : "לוח פרטים בצד", "כל השחקנים והשלבים ליד המגרש", "panel"]] : []), ["club", "המועדון שלי", "סמל, שם המועדון והקבוצה", "home"], ["home", "דף הבית", "", "house"]])];
-const boardMenuSheet = id => { const b = boards.find(b => b.id === id); return [b.title, rows([["openBoard", "פתיחה", "", "edit", id], ["dupBoard", "שכפול", "", "copy", id], ...(cloud.session || LOCAL ? [["shareCrew", "שיתוף עם הצוות", (b.to || []).length ? "משותף עם " + (b.to || []).map(i => callName(crew().find(p => p.id === i))).join(", ") : "", "share", id]] : []), ["delBoard", "מחיקה", "", "erase", id]])]; };
+const menuSheet = () => [board.title, rows([...(board.ro ? [] : isTrain(board) ? [["plan", "פרטי האימון", "תאריך, נושא וסדר התרגילים", "list"]] : [["rename", "שינוי שם", "", "edit"]]), ["showNow", "הצגה לשחקנים", "מסך מלא", "screen"], ["dupBoard", isTrain(board) ? "שכפול האימון" : "שכפול הלוח", "", "copy"], ...(board.ro ? [] : [dirRow(board), ["flip", "היפוך צד", isTrain(board) ? "רק התרגיל הזה" : "ימין לשמאל, כולל החצים", "swap"], ...(board.mode === "still" ? [["toAnim", "הפיכה לאנימציה", "מוסיפים שלבים", "play"]] : []), ...(board.mode === "anim" ? [["toStill", "שמירת השלב כתמונה", "לוח נפרד, בלי אנימציה", "photo"]] : [])]), ...(innerWidth >= 1080 && innerHeight >= 600 && !board.ro ? [["panel", prefs.side ? "סגירת לוח הפרטים" : "לוח פרטים בצד", "כל השחקנים והשלבים ליד המגרש", "panel"]] : []), ["club", "המועדון שלי", "סמל, שם המועדון והקבוצה", "home"], ["home", "דף הבית", "", "house"]])];
+const boardMenuSheet = id => { const b = boards.find(b => b.id === id); return [b.title, rows([["openBoard", "פתיחה", "", "edit", id], ["dupBoard", "שכפול", "", "copy", id], ...(cloud.session || LOCAL ? [["shareCrew", "שיתוף עם הצוות", (b.to || []).length ? "משותף עם " + (b.to || []).map(i => callName(crew().find(p => p.id === i))).join(", ") : "", "share", id]] : []), dirRow(b), ["delBoard", "מחיקה", "", "erase", id]])]; };
 
 /* ---------- מסך פתיחה ---------- */
 const lobbyOpen = () => document.body.classList.contains("lobby");
@@ -594,20 +594,20 @@ function folderCards() {
   return { all, html: `<div class="cards folders" id="c-folders">${all.map(([k, t, l]) => `<div class="card folder"><button data-act="enter" data-k="all/${k}"><span class="pile n${Math.min(3, l.length)}">${l.slice(0, 3).map(() => "<canvas></canvas>").join("")}</span><strong>${t}</strong><small>${k === "train" ? count_(l.length, "אימון אחד", "אימונים") : count_(l.length, "לוח אחד", "לוחות")}</small></button></div>`).join("")}</div>` };
 }
 function openLobby(to = room) {
-  const [base, sub] = to.split("/"); if (sub && !(sub === "shared" ? cloud.sharedIn : inFolder(sub)).length) to = "all"; const folder = to === "all" ? "" : sub || ""; if (folder) return openFolder(folder);
-  room = to; stopPlay(); closeSheet(); place(true); document.body.classList.remove("gate", "going"); heroRun++;
+  into = null; const [base, sub] = to.split("/"); if (sub?.startsWith("d_")) { const d = dirOf(sub.slice(2)); if (d) return openDir(d); to = "all"; } else if (sub && !(sub === "shared" ? cloud.sharedIn : inFolder(sub)).length) to = "all"; const folder = to === "all" ? "" : sub || ""; if (folder) return openFolder(folder);
+  room = to; stopPlay(); stale = false; closeSheet(); place(true); document.body.classList.remove("gate", "going"); heroRun++;
   const list = boards.filter(b => to === "all" || kindOf(b) === to).sort((a, b) => b.updated - a.updated), starts = to === "train" ? trainStarts() : STARTS[to] || STARTS.anim, sm = to === "train" || STARTS[to] ? to : "anim";
   const card = (act, k, title, info, more, v = "") => `<div class="card"><button data-act="${act}" data-k="${esc(k)}" data-v="${v}"><canvas></canvas><strong><bdi>${esc(title)}</bdi></strong><small>${esc(info)}</small></button>${more ? `<button class="more" data-act="boardMenu" data-k="${esc(k)}" aria-label="פעולות ללוח ${esc(title)}">${icon("more")}</button>` : ""}</div>`;
-  const mine = list.length ? `${to === "all" ? folderCards().html : "<h2>השמורים שלי</h2>"}<p id="none" hidden>לא נמצא לוח בשם הזה.</p><div class="cards" id="c-mine" ${to === "all" ? "hidden" : ""}>${list.map(b => card("openBoard", b.id, b.title, `${to === "all" ? MODES[kindOf(b)] + ", " : b.mode === "anim" ? steps_(b.steps.length) + ", " : ""}${isTrain(b) ? trainInfo(b) + (b.plan?.date ? ", " + dayOf(b.plan.date) : "") : when(b.updated)}`, true)).join("")}</div>` : "";
+  const mine = list.length ? `${to === "all" ? `<div id="c-piles">${dirCards()}<h2>לפי סוג</h2>${folderCards().html}</div>` : "<h2>השמורים שלי</h2>"}<p id="none" hidden>לא נמצא לוח בשם הזה.</p><div class="cards" id="c-mine" ${to === "all" ? "hidden" : ""}>${list.map(b => card("openBoard", b.id, b.title, `${to === "all" ? MODES[kindOf(b)] + ", " : b.mode === "anim" ? steps_(b.steps.length) + ", " : ""}${isTrain(b) ? trainInfo(b) + (b.plan?.date ? ", " + dayOf(b.plan.date) : "") : when(b.updated)}`, true)).join("")}</div>` : "";
   const fresh = to === "all" ? "" : to === "set" ? `<h2>נייח חדש</h2><div class="cards" id="c-sets">${SETS.map((p, i) => card("make", "s" + i, p.name, p.info)).join("")}${card("make", "sx", "נייח מאפס", "שליש התקפי וכדור")}</div>` : `<h2>${to === "lineup" ? "הרכב חדש" : to === "train" ? "אימון חדש" : "מתחילים חדש"}</h2><div class="cards" id="c-start">${starts.map(([k, t, i]) => card("make", k, t, i, false, sm)).join("")}</div>`;
   $("lobby").innerHTML = `<div class="bar2"><button class="backto" data-act="back">${icon("prev")}דף הבית</button><h1>${ROOMS[to]}</h1>${to === "all" ? `<button class="present" data-act="showMany">${icon("screen")}הצגה</button>` : to === "train" ? `<button class="present" data-act="lib">${icon("list")}מאגר תרגילים</button>` : ""}${list.length > 8 ? `<input type="search" id="find" placeholder="חיפוש לפי שם" aria-label="חיפוש לוח לפי שם" autocomplete="off">` : ""}</div><div class="wrap">${fresh}${mine}${to === "anim" ? `<h2>מהלכים מוכנים</h2><div class="cards" id="c-plays">${PLAYS.map((p, i) => card("make", i, p.name, p.info)).join("")}</div>` : ""}<div class="end"></div></div>`;
   shots.disconnect(); const fill = (id, bs, i) => $(id)?.querySelectorAll("canvas").forEach((c, j) => { c._shot = [bs[j], i]; shots.observe(c); });
-  fill("c-mine", list, 1); if (to === "train") $("c-mine")?.querySelectorAll("canvas").forEach(c => c._shot[1] = 0); if (to === "all") folderCards().all.forEach(([, , l], i) => $("c-folders").children[i].querySelectorAll("canvas").forEach((c, j) => { c._shot = [l[j], isTrain(l[j]) ? 0 : 1]; shots.observe(c); })); if (to === "set") fill("c-sets", [...SETS, { make: blankSet }].map(p => p.make()), 0); else fill("c-start", starts.map(([k]) => starter(k, sm)), 0); if (to === "anim") fill("c-plays", PLAYS.map(p => p.make()), 1);
-  if ($("find")) $("find").oninput = e => { const q = e.target.value.trim().toLowerCase(); let n = 0; [...$("c-mine").children].forEach((c, i) => { const on = list[i].title.toLowerCase().includes(q); c.hidden = !on; n += on; }); $("none").hidden = n > 0; if (to === "all") { $("c-folders").hidden = !!q; $("c-mine").hidden = !q; $("none").hidden = !q || n > 0; } $("lobby").scrollTop = $("none").offsetTop > 400 ? $("lobby").scrollTop : 0; };
+  fill("c-mine", list, 1); if (to === "train") $("c-mine")?.querySelectorAll("canvas").forEach(c => c._shot[1] = 0); if (to === "all") fillDirs(); if (to === "all") folderCards().all.forEach(([, , l], i) => $("c-folders").children[i].querySelectorAll("canvas").forEach((c, j) => { c._shot = [l[j], isTrain(l[j]) ? 0 : 1]; shots.observe(c); })); if (to === "set") fill("c-sets", [...SETS, { make: blankSet }].map(p => p.make()), 0); else fill("c-start", starts.map(([k]) => starter(k, sm)), 0); if (to === "anim") fill("c-plays", PLAYS.map(p => p.make()), 1);
+  if ($("find")) $("find").oninput = e => { const q = e.target.value.trim().toLowerCase(); let n = 0; [...$("c-mine").children].forEach((c, i) => { const on = `${list[i].title} ${list[i].dir?.name || ""}`.toLowerCase().includes(q); c.hidden = !on; n += on; }); $("none").hidden = n > 0; if (to === "all") { $("c-piles").hidden = $("c-folders").hidden = !!q; $("c-mine").hidden = !q; $("none").hidden = !q || n > 0; } $("lobby").scrollTop = $("none").offsetTop > 400 ? $("lobby").scrollTop : 0; };
   $("lobby").scrollTop = 0;
 }
 function openFolder(k) {
-  room = "all/" + k; stopPlay(); closeSheet(); place(true); document.body.classList.remove("gate", "going"); heroRun++;
+  room = "all/" + k; stopPlay(); stale = false; closeSheet(); place(true); document.body.classList.remove("gate", "going"); heroRun++;
   const shared = k === "shared", list = shared ? cloud.sharedIn.map(s => readBoard(s.data)) : inFolder(k).sort((a, b) => k === "train" ? (b.plan?.date || "").localeCompare(a.plan?.date || "") || b.updated - a.updated : b.updated - a.updated);
   const info = (b, i) => shared ? `${MODES[kindOf(b)]}, ${cloud.sharedIn[i].from}` : isTrain(b) ? trainInfo(b) + (b.plan?.date ? ", " + dayOf(b.plan.date) : "") : (b.mode === "anim" && !b.set ? steps_(b.steps.length) + ", " : "") + when(b.updated);
   const id = (b, i) => shared ? cloud.sharedIn[i].owner + cloud.sharedIn[i].id : b.id;
@@ -686,7 +686,7 @@ function runDoor(run) {
   };
   frame(performance.now());
 }
-function openGate() {
+function openGate() { into = null;
   if (needLogin()) return openLogin();
   topColor("#0B100E");
   stopPlay(); closeSheet(); place(true); document.body.classList.add("gate"); document.body.classList.remove("going");
@@ -788,7 +788,7 @@ const drillLook = () => ({ ...posterLook(), sub: [cur().drill?.min ? cur().drill
 const clubSheet = () => ["המועדון שלי", `<div class="shot"><span id="crestbox">${crest ? `<img src="${crest.src}" alt="">` : icon("plus")}</span><div><button data-act="crestPick">${crest ? "החלפת הסמל" : "הוספת סמל המועדון"}</button>${crest ? `<button data-act="crestOff">הסרת הסמל</button>` : ""}</div></div><p>הסמל יופיע בשער, בסרגל העליון ובכל תמונה וסרטון. עדיף קובץ PNG עם רקע שקוף.</p>
   <form data-act="saveClub"><div class="f"><label>שם המועדון<input type="text" id="c-club" maxlength="24" value="${esc(prefs.club)}"></label></div><div class="f"><label>שם הקבוצה<input type="text" id="c-team" maxlength="24" placeholder="למשל: נערים א׳" value="${esc(prefs.team)}"></label></div><button class="go">שמירה</button></form>`];
 /* why: leave יוצאים, share רוצים לשתף, בלי ערך זו לחיצה על שמירה */
-const keepSheet = why => { const had = !!stored(); return [why === "leave" ? "לשמור את השינויים?" : "שמירת הלוח", `${why === "leave" ? `<p>${had ? `שינית את "${esc(board.title)}" ועוד לא שמרת.` : "הלוח החדש עוד לא נשמר."}</p>` : why === "share" ? "<p>כדי לשתף, צריך קודם לשמור.</p>" : ""}<form data-act="saveKeep">${had ? "" : `<div class="f"><label>שם הלוח<input type="text" id="f-keep" maxlength="60" value="${esc(board.title)}"></label></div>`}<button class="go">שמירה</button></form>${why === "leave" ? `<button class="go alt" data-act="dropKeep">יציאה בלי לשמור</button>` : ""}`, () => { if ($("f-keep") && matchMedia("(pointer:fine)").matches) setTimeout(() => { $("f-keep")?.focus(); $("f-keep")?.select(); }, 60); }]; };
+const keepSheet = why => { const had = !!stored(); return [why === "leave" ? "לשמור את השינויים?" : "שמירת הלוח", `${why === "leave" ? `<p>${had ? `שינית את "${esc(board.title)}" ועוד לא שמרת.` : "הלוח החדש עוד לא נשמר."}</p>` : why === "share" ? "<p>כדי לשתף, צריך קודם לשמור.</p>" : ""}<form data-act="saveKeep">${had ? "" : `<div class="f"><label>שם הלוח<input type="text" id="f-keep" maxlength="60" value="${esc(board.title)}"></label></div>${dirField()}`}<button class="go">שמירה</button></form>${why === "leave" ? `<button class="go alt" data-act="dropKeep">יציאה בלי לשמור</button>` : ""}`, () => { if ($("f-keep") && matchMedia("(pointer:fine)").matches) setTimeout(() => { $("f-keep")?.focus(); $("f-keep")?.select(); }, 60); }]; };
 const renameSheet = () => ["שם הלוח", `<form data-act="saveTitle"><input type="text" id="f-title" maxlength="60" value="${esc(board.title)}" aria-label="שם הלוח"><button class="go">שמירה</button></form>`, () => $("f-title").select()];
 const stepSheet = () => [`שלב ${step + 1}`, rows([...(board.steps.length > 1 ? [["times", "תזמון השחקנים", "מי יוצא קודם ומי אחריו", "clock"], ["pace", "מהירות", "של כל המהלך או של מעבר אחד", "play"]] : []), ["dupStep", "שכפול השלב", "אותם מיקומים וציורים"], ...(step ? [["stepBack", "הקדמה במקום אחד"]] : []), ...(step < board.steps.length - 1 ? [["stepFwd", "דחייה במקום אחד"]] : []), ...(board.steps.length > 1 ? [["delStep", "מחיקת השלב"]] : [])])];
 const playerSheet = () => { const m = marker(selected); return ["פרטי שחקן", `<div class="shot"><canvas id="shot"></canvas><div><button data-act="photo">${photoId(m) ? "החלפת תמונה" : "הוספת תמונה"}</button>${photoId(m) ? `<button data-act="photoOff">הסרת התמונה</button>` : ""}</div></div><form data-act="savePlayer"><div class="f"><label class="num">מספר<input type="text" inputmode="numeric" id="f-num" maxlength="2" value="${esc(m.number)}"></label><label>שם<input type="text" id="f-name" maxlength="26" value="${esc(m.name)}"></label></div>
@@ -1041,9 +1041,9 @@ const acts = {
   undo: () => { travel(undo, redo); $("toast").classList.remove("on"); }, redo: () => travel(redo, undo),
   menu: () => sheet(menuSheet), view(k) { if (VIEWS[k]) viewTab = k; sheet(viewSheet); $("sheet").scrollTop = 0; }, naming(k) { prefs.names = k !== "off"; if (prefs.names) prefs.plate = k === "plate"; save(); render(); refreshSheet(); }, share: () => { shareTall = null; sheet(shareSheet); }, rename: () => { if (!board.ro) sheet(isTrain(board) ? planSheet : renameSheet); }, close: closeSheet,
   home: () => { closeSheet(); leave(openGate); },
-  back() { if (!lobbyOpen()) { const k = board.ro ? "all" : kindOf(board); return leave(() => openLobby(k)); } room.includes("/") ? openLobby("all") : openGate(); },
+  back() { if (!lobbyOpen()) { const k = board.ro ? "all" : board.dir && room === "all/d_" + board.dir.id ? room : kindOf(board); return leave(() => openLobby(k)); } if (into) { const d = into; into = null; return openLobby("all/d_" + d); } room.includes("/") ? openLobby("all") : openGate(); },
   keep() { after = null; if (!isDraft()) return; if (!stored()) return sheet(keepSheet); toast("השינויים נשמרו"); keepBoard(); },
-  saveKeep() { const f = sheetArg ? after : null, name = $("f-keep")?.value.trim(); after = null; closeSheet(); toast("הלוח נשמר"); keepBoard(name); f?.(); },
+  saveKeep() { const f = sheetArg ? after : null, name = $("f-keep")?.value.trim(), dir = $("f-dir"); if (dir) { const d = dir.value && (dirOf(dir.value) || board.dir); if (d) board.dir = d; else delete board.dir; } after = null; closeSheet(); toast("הלוח נשמר"); keepBoard(name); f?.(); },
   dropKeep() { const f = after; after = null; closeSheet(); dropDraft(); f?.(); toast("השינויים לא נשמרו", "undrop"); },
   undrop() { $("toast").classList.remove("on"); if (!dropped) return; const b = dropped; dropped = null; closeSheet(); open(b); base = ""; save(); render(); },
   enter: k => through(() => openLobby(k)), resume: () => through(closeLobby),
@@ -1148,7 +1148,7 @@ const acts = {
   mine() { const c = k => { const { color, second, kit } = board[k]; return { color, second, kit }; }; prefs.mine = { home: c("home"), away: c("away"), hold: board.hold ?? 1, size: +(sizeNow() / (board.view === "full" ? 1 : .85)).toFixed(2), xi: board.steps[0].markers.filter(m => m.kind === "home" && inSquad(m)).map(m => ({ pid: inSquad(m).id, x: +m.x.toFixed(3), y: +m.y.toFixed(3), gk: !!m.gk })) }; save(); refreshSheet(); toast("כל לוח חדש ייפתח ככה"); },
   mineOff() { prefs.mine = null; save(); refreshSheet(); toast("לוח חדש ייפתח בסגנון הרגיל"); },
   pace: () => sheet(paceSheet), paceTo(k) { board.pace = +k; commit(); refreshSheet(); }, paceStep(k, v) { if (v === "1") delete board.steps[k].pace; else board.steps[k].pace = +v; commit(); refreshSheet(); }, paceTry() { closeSheet(); step = 0; startPlay(); },
-  ...trainActs, ...libActs, ...squadActs, ...focusActs, ...showActs, ...peopleActs,
+  ...trainActs, ...libActs, ...dirActs, ...squadActs, ...focusActs, ...showActs, ...peopleActs,
   shape(_, v) { shareTall = v === "1"; refreshSheet(); }, image: exportImage, video: exportVideo
 };
 document.addEventListener("click", e => { const b = e.target.closest("button[data-act]"); if (b && !b.disabled) acts[b.dataset.act]?.(b.dataset.k, b.dataset.v); });
@@ -1169,7 +1169,7 @@ addEventListener("keydown", e => {
 });
 
 /* ---------- קריאות מהאפליקציה ---------- */
-window.appBack = () => { if (show) { closeShow(); return true; } if ($("sheet").open) { closeSheet(); return true; } if (playing) { stopPlay(); return true; } if (selected || picked().length || picking()) { selected = null; dropGroup(); render(); return true; } if (gateOpen()) return false; if (lobbyOpen()) { room.includes("/") ? openLobby("all") : openGate(); return true; } if (tool !== "move") acts.tool("move"); else acts.back(); return true; };
+window.appBack = () => { if (show) { closeShow(); return true; } if ($("sheet").open) { closeSheet(); return true; } if (playing) { stopPlay(); return true; } if (selected || picked().length || picking()) { selected = null; dropGroup(); render(); return true; } if (gateOpen()) return false; if (lobbyOpen()) { acts.back(); return true; } if (tool !== "move") acts.tool("move"); else acts.back(); return true; };
 window.appInsets = (t, r, b, l) => { for (const [k, v] of Object.entries({ t, r, b, l })) document.documentElement.style.setProperty("--" + k, v + "px"); paint();
   /* המקלדת נפתחה: מביאים את השדה למקום שרואים */
   if (b > 120 && /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) requestAnimationFrame(() => document.activeElement.scrollIntoView({ block: "center" })); };
